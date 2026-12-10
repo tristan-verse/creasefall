@@ -1,0 +1,2046 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Creasefall — a paper RPG demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#12302c;overflow:hidden}
+  body{font-family:Nunito,system-ui,sans-serif;color:#2b2118;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 120% at 50% 0%,#1d4a43 0%,#12302c 60%,#0b211e 100%)}
+  #stage{position:relative;width:min(100vw,177.78dvh);height:min(56.25vw,100dvh);overflow:hidden;background:#8fd3e8;box-shadow:0 24px 80px rgba(0,0,0,.5)}
+  #stage.maxed{width:100vw;height:100dvh}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hidden{display:none!important}
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;top:10px;left:10px;display:flex;gap:8px;z-index:6;pointer-events:none}
+  .pill{background:rgba(255,250,235,.94);border:3px solid #2b2118;border-radius:999px;padding:4px 12px 5px;font-weight:900;font-size:clamp(11px,1.8vw,16px);box-shadow:0 3px 0 rgba(43,33,24,.85);white-space:nowrap}
+  .pill .lab{font-family:Gaegu,cursive;font-size:.82em;letter-spacing:.04em;opacity:.75;margin-right:4px}
+  #hpPill{color:#c22f3d}#fpPill{color:#1d6fb8}#coinPill{color:#9a6a00}
+  #fpsTag{position:absolute;top:10px;right:64px;z-index:6;pointer-events:none}
+  #fsBtn{position:absolute;top:8px;right:10px;z-index:20;width:44px;height:44px;border-radius:12px;border:3px solid #2b2118;background:rgba(255,250,235,.94);box-shadow:0 3px 0 rgba(43,33,24,.85);cursor:pointer;display:grid;place-items:center;padding:0}
+  #fsBtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(43,33,24,.85)}
+  #fsBtn svg{width:22px;height:22px;stroke:#2b2118;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  /* ---------- contextual prompt / toast ---------- */
+  #prompt{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);z-index:7;pointer-events:none;background:rgba(43,33,24,.88);color:#fff6df;border-radius:999px;padding:6px 16px;font-weight:900;font-size:clamp(12px,2vw,17px);white-space:nowrap}
+  #prompt b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:#e63946;color:#fff;margin-right:7px;vertical-align:-.32em}
+  #toast{position:absolute;left:50%;top:13%;transform:translateX(-50%) rotate(-1.2deg);z-index:8;pointer-events:none;background:#fff6df;border:3px solid #2b2118;border-radius:14px;padding:8px 18px;font-family:Gaegu,cursive;font-weight:700;font-size:clamp(15px,2.6vw,24px);box-shadow:0 5px 0 rgba(43,33,24,.85);text-align:center;max-width:88%}
+  /* ---------- dialogue ---------- */
+  #dialogue{position:absolute;left:50%;bottom:4.5%;transform:translateX(-50%);width:min(860px,94%);z-index:9;background:#fffaf0;border:4px solid #2b2118;border-radius:18px;padding:14px 20px 12px;box-shadow:0 6px 0 rgba(43,33,24,.85);cursor:pointer}
+  #dlgName{position:absolute;top:-17px;left:18px;background:#e63946;color:#fff;font-family:Gaegu,cursive;font-weight:700;font-size:clamp(14px,2.2vw,20px);padding:2px 14px;border:3px solid #2b2118;border-radius:999px;transform:rotate(-1.5deg)}
+  #dlgText{font-size:clamp(15px,2.5vw,22px);font-weight:800;line-height:1.35;min-height:2.7em}
+  #dlgNext{text-align:right;font-family:Gaegu,cursive;font-weight:700;color:#c22f3d;font-size:clamp(13px,2vw,17px)}
+  /* ---------- battle UI: nameplates on the stage, log+menu in one dock ---------- */
+  body.battle #hud,body.battle #fpsTag{display:none}
+  #nameplates{position:absolute;inset:0;z-index:7;pointer-events:none}
+  .plate{position:absolute;transform:translateX(-50%);width:min(158px,26vw);background:rgba(255,250,235,.96);border:3px solid #2b2118;border-radius:12px;padding:4px 9px 6px;box-shadow:0 3px 0 rgba(43,33,24,.85)}
+  .plate::before{content:"";position:absolute;left:50%;top:-11px;width:3px;height:9px;margin-left:-1.5px;background:rgba(43,33,24,.75);border-radius:2px}
+  .plate .row{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+  .plate .nm{font-family:Gaegu,cursive;font-weight:700;font-size:17px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .plate .nums{font-size:12px;font-weight:900;white-space:nowrap}
+  .plate .bar{height:9px;border:2px solid #2b2118;border-radius:99px;overflow:hidden;background:#e8dcc4;margin-top:3px}
+  .plate .bar i{display:block;height:100%;background:#57b24a;transition:width .45s steps(9)}
+  .plate .bar.low i{background:#e63946}
+  .plate .sub{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:11px;font-weight:900;color:#1d6fb8;min-height:12px}
+  .plate .sub .bar{flex:1;height:7px;margin-top:0}
+  .plate .bar.fp i{background:#3d9be9}
+  .plate.enemy{width:min(138px,24vw)}
+  .plate.boss{width:min(176px,30vw)}
+  .plate.active{background:#ffe9a8;outline:3px solid #ffb703;outline-offset:1px}
+  .plate.target{outline:3px solid #e63946;outline-offset:1px}
+  .plate.down{opacity:.5;filter:grayscale(.75)}
+  .plate .def{position:absolute;top:-13px;right:-6px;background:#4361ee;color:#fff;border:2.5px solid #2b2118;border-radius:999px;padding:0 7px;font-size:10.5px;font-weight:900;line-height:1.5}
+  #battleDock{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:9;width:min(540px,48%);height:204px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+  #battleLog{text-align:center;pointer-events:none;flex:0 0 auto}
+  #battleLog span{display:grid;place-items:center;min-height:34px;background:rgba(43,33,24,.9);color:#fff6df;border-radius:13px;padding:5px 16px;font-weight:900;font-size:clamp(13.5px,1.9vw,18px);line-height:1.25}
+  #battleMenu{pointer-events:auto;background:#fffaf0;border:4px solid #2b2118;border-radius:16px;box-shadow:0 6px 0 rgba(43,33,24,.85);padding:7px 10px 8px}
+  #menuHead{display:flex;align-items:baseline;gap:10px;margin:0 4px}
+  #menuTitle{font-family:Gaegu,cursive;font-weight:700;font-size:19px;margin:0;line-height:1.1;flex:1}
+  #ringHint{font-size:11px;font-weight:900;opacity:.55;white-space:nowrap}
+  #ringCount{font-size:12px;font-weight:900;opacity:.7;white-space:nowrap}
+  /* Keyring: every option sits equispaced on one circle; only the front
+     key faces you. Neighbours peek from behind, the rest are hidden
+     around the back of the ring. Drag across it to rotate. */
+  #menuItems{position:relative;height:126px;overflow:hidden;touch-action:none;cursor:grab;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);
+            mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+  #menuItems.dragging{cursor:grabbing}
+  .ringCircle{position:absolute;left:50%;top:-212px;width:360px;height:360px;margin-left:-180px;border-radius:50%;
+    border:11px solid rgba(141,153,174,.55);box-shadow:inset 0 0 0 3px rgba(43,33,24,.35),0 0 0 3px rgba(43,33,24,.25);pointer-events:none}
+  .ringItem{position:absolute;left:50%;top:64%;width:min(242px,62vw);min-height:76px;margin:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    background:#fff;border:3.5px solid #2b2118;border-radius:18px;padding:8px 16px 9px;
+    font-family:Nunito,sans-serif;color:#2b2118;cursor:pointer;text-align:center;
+    box-shadow:0 5px 0 rgba(43,33,24,.85);transition:transform .3s ease,opacity .3s ease,background .2s ease;will-change:transform,opacity}
+  .ringItem::before{content:"";position:absolute;top:7px;left:50%;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;
+    background:#fffaf0;border:3px solid rgba(43,33,24,.65)}
+  .ringItem .lab{font-family:Gaegu,cursive;font-weight:700;font-size:25px;line-height:1.05;margin-top:7px;white-space:nowrap}
+  .ringItem small{font-weight:900;opacity:.62;font-size:12.5px;line-height:1.15}
+  .ringItem.focused{background:#ffe9a8;outline:3px solid #ffb703;outline-offset:1px}
+  .ringItem:disabled{color:#2b2118}
+  .ringItem:disabled .lab,.ringItem:disabled small{opacity:.42}
+  #menuItems.dragging .ringItem{transition:none}
+  #timingCue{position:absolute;left:50%;bottom:36%;transform:translateX(-50%);z-index:10;pointer-events:none;text-align:center}
+  #timingCue .btn{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#e63946;color:#fff;font-size:28px;font-weight:900;border:4px solid #fff6df;box-shadow:0 5px 0 rgba(43,33,24,.8)}
+  #timingCue .cap{margin-top:5px;background:rgba(43,33,24,.88);color:#fff6df;border-radius:999px;padding:3px 14px;font-weight:900;font-size:clamp(12px,2vw,16px);white-space:nowrap}
+  /* ---------- title / end ---------- */
+  .overlay{position:absolute;inset:0;z-index:15;display:flex;align-items:center}
+  #titleCard{margin-left:5%;max-width:min(560px,88%);background:rgba(255,250,240,.96);border:4px solid #2b2118;border-radius:22px;box-shadow:0 8px 0 rgba(43,33,24,.85);padding:22px 26px;transform:rotate(-.6deg)}
+  #titleCard h1{font-family:Gaegu,cursive;font-size:clamp(34px,6vw,58px);line-height:.92;margin:0;color:#c22f3d;white-space:nowrap}
+  #titleCard h1 em{font-style:normal;color:#1d6fb8}
+  #titleCard p{font-weight:800;font-size:clamp(14px,2.3vw,18px);line-height:1.4;margin:10px 0}
+  .ctl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-weight:800;font-size:clamp(12.5px,2vw,15.5px);margin:12px 0}
+  .key{display:inline-grid;place-items:center;min-width:1.65em;height:1.65em;padding:0 .3em;border-radius:50%;color:#fff;font-weight:900;border:2.5px solid #2b2118;vertical-align:-.45em}
+  .kA{background:#e63946}.kB{background:#f4a261}.kX{background:#2a9d8f}.kY{background:#4361ee}
+  .key.wide{border-radius:8px;background:#fff;color:#2b2118}
+  #startBtn,#againBtn{background:#e63946;color:#fff;border:3.5px solid #2b2118;border-radius:999px;font-family:Gaegu,cursive;font-weight:700;font-size:clamp(19px,3vw,25px);padding:8px 30px;cursor:pointer;box-shadow:0 5px 0 rgba(43,33,24,.9);min-height:52px}
+  #startBtn:active,#againBtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(43,33,24,.9)}
+  #endCard{margin:auto;text-align:center;max-width:min(560px,90%);background:rgba(255,250,240,.97);border:4px solid #2b2118;border-radius:22px;box-shadow:0 8px 0 rgba(43,33,24,.85);padding:26px 30px;transform:rotate(-.6deg)}
+  #endCard h2{font-family:Gaegu,cursive;font-size:clamp(34px,6.5vw,56px);margin:0;color:#c22f3d;line-height:1}
+  #endCard p{font-weight:800;font-size:clamp(14px,2.4vw,18px);line-height:1.45}
+  /* ---------- touch controller ---------- */
+  #touch{position:absolute;inset:auto 0 0 0;z-index:12;display:none;justify-content:space-between;align-items:flex-end;padding:0 14px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));pointer-events:none}
+  body.touch #touch{display:flex}
+  @media (pointer:coarse){#touch{display:flex}}
+  .stick{position:relative;width:152px;height:152px;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+  .stick-base{position:absolute;inset:0;border-radius:50%;border:3px solid rgba(43,33,24,.9);background:rgba(255,250,235,.5);box-shadow:0 3px 0 rgba(43,33,24,.5),inset 0 0 0 12px rgba(255,250,235,.32)}
+  .stick-base::before{content:"";position:absolute;inset:17px;border-radius:50%;border:2px dashed rgba(43,33,24,.38)}
+  .stick.active .stick-base{background:rgba(255,250,235,.68)}
+  .stick-knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:3px solid rgba(43,33,24,.95);background:#fff6df;box-shadow:0 4px 0 rgba(43,33,24,.8);display:grid;place-items:center;transition:transform .18s ease-out;will-change:transform}
+  .stick-knob::before{content:"";width:22px;height:22px;border-radius:50%;background:#2a9d8f;border:2.5px solid rgba(43,33,24,.9)}
+  .stick.active{cursor:grabbing}
+  .stick.active .stick-knob{transition:none;background:#ffe9a8}
+  .face button{position:absolute;border:3px solid rgba(43,33,24,.9);background:rgba(255,250,235,.82);color:#2b2118;font-weight:900;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+  .face{position:relative;width:158px;height:158px;pointer-events:auto}
+  .face button{width:58px;height:58px;border-radius:50%;font-size:21px;color:#fff}
+  .face .fY{left:50px;top:0;background:rgba(67,97,238,.88)}
+  .face .fX{left:0;top:50px;background:rgba(42,157,143,.88)}
+  .face .fB{right:0;top:50px;background:rgba(244,162,97,.92)}
+  .face .fA{left:50px;bottom:0;background:rgba(230,57,70,.92)}
+  .face button.on{filter:brightness(1.25);transform:scale(.93)}
+  #stage:has(#title:not(.hidden)) #touch,
+  #stage:has(#end:not(.hidden)) #touch{display:none!important}
+  @media (max-height:520px){
+    #titleCard{padding:12px 20px}
+    #titleCard h1{font-size:38px}
+    #titleCard p{margin:6px 0;font-size:14px}
+    .ctl{gap:2px 10px;margin:7px 0;font-size:13px}
+    #startBtn{min-height:44px;font-size:20px}
+  }
+  /* Portrait phone: handheld layout — stage, then log+menu dock, then controller.
+     One contiguous cluster: the choice sits right under the fight. */
+  @media (orientation:portrait) and (max-width:760px){
+    #stage{width:100vw;height:100dvh;background:#12302c;--st:13dvh;display:flex;flex-direction:column;align-items:center}
+    body.battle #stage{--st:3dvh}
+    canvas{position:relative;flex:0 0 auto;width:100vw;height:56.25vw;margin-top:var(--st);box-shadow:0 10px 34px rgba(0,0,0,.45)}
+    #hud{top:calc(var(--st) + 8px)}
+    #fsBtn{top:calc(var(--st) + 6px)}
+    #fpsTag{display:none}
+    .overlay{align-items:flex-start;padding-top:4dvh}
+    #titleCard{margin:0 auto;padding:18px 20px;max-width:92vw;max-height:92dvh;overflow:auto}
+    #endCard{margin:6dvh auto 0}
+    .plate{width:min(112px,29vw);padding:3px 7px 5px;border-width:2.5px}
+    .plate.enemy{width:min(112px,29vw)}
+    .plate.boss{width:min(136px,34vw)}
+    .plate .nm{font-size:13.5px}
+    .plate .nums{font-size:10.5px}
+    .plate .bar{height:7px}
+    #battleDock{position:relative;left:auto;bottom:auto;transform:none;width:calc(100vw - 16px);height:auto;margin:8px auto 0;flex:0 0 auto}
+    #menuItems{height:124px}
+    .ringItem{min-height:74px}
+    .ringItem .lab{font-size:23px}
+    #dialogue{position:relative;left:auto;bottom:auto;transform:none;margin:24px auto 0}
+    #prompt{bottom:auto;top:calc(var(--st) + 56.25vw + 12px)}
+    #timingCue{bottom:auto;top:calc(var(--st) + 27vw)}
+    #toast{top:calc(var(--st) + 56.25vw + 64px)}
+    #touch{position:relative;inset:auto;width:100%;margin-top:auto;flex:0 0 auto}
+  }
+  @media (max-height:520px) and (orientation:landscape){
+    #fpsTag{display:none}
+    .plate{width:118px;padding:3px 7px 5px}
+    .plate.enemy{width:108px}
+    .plate.boss{width:140px}
+    .plate .nm{font-size:14.5px}
+    .plate .nums{font-size:11px}
+    #battleDock{width:min(500px,52%);height:188px;bottom:6px}
+    #battleLog span{min-height:30px;font-size:13.5px;padding:4px 12px}
+    #menuTitle{font-size:16.5px}
+    #menuItems{height:112px}
+    .ringItem{min-height:68px}
+    .ringItem .lab{font-size:21px}
+    .ringItem small{font-size:11px}
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="cv" width="960" height="540" aria-label="Creasefall paper RPG game"></canvas>
+
+    <div id="hud">
+      <div class="pill" id="hpPill"><span class="lab">♥ HP</span><span id="hpTxt">20/20</span></div>
+      <div class="pill" id="fpPill"><span class="lab">✦ FP</span><span id="fpTxt">10/10</span></div>
+      <div class="pill" id="coinPill"><span class="lab">●</span><span id="coinTxt">0</span></div>
+    </div>
+    <div class="pill" id="fpsTag">24 FPS · paper</div>
+    <button id="fsBtn" aria-label="Maximize / fullscreen" title="Maximize">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+
+    <div id="toast" class="hidden"></div>
+    <div id="prompt" class="hidden"></div>
+
+    <div id="nameplates" class="hidden" aria-label="Fighter status"></div>
+    <div id="timingCue" class="hidden"><div class="btn" id="cueBtn">A</div><div class="cap" id="cueCap">Press A!</div></div>
+    <div id="battleDock" class="hidden">
+      <div id="battleLog" class="hidden"><span id="battleLogTxt"></span></div>
+      <div id="battleMenu" class="hidden">
+        <div id="menuHead"><p id="menuTitle">Pell</p><span id="ringHint">drag the ring · tap to choose</span><span id="ringCount"></span></div>
+        <div id="menuItems" aria-label="Action keyring — drag to rotate, tap the highlighted option to choose it"></div>
+      </div>
+    </div>
+
+    <div id="dialogue" class="hidden">
+      <div id="dlgName">?</div>
+      <div id="dlgText"></div>
+      <div id="dlgNext">A ▸</div>
+    </div>
+
+    <div id="title" class="overlay">
+      <div id="titleCard">
+        <h1>CREASE<em>FALL</em></h1>
+        <p>Everything here is paper. So everything can fold, roll, crumple — and tear. Walk the Vale, learn its curse, and unfold whatever is waiting past the gate.</p>
+        <div class="ctl">
+          <span><span class="key wide">◎</span></span><span>Move — drag the joystick any way (stick / WASD)</span>
+          <span><span class="key kA">A</span></span><span>Talk · confirm · action commands</span>
+          <span><span class="key kB">B</span></span><span>Jump · cancel · superguard</span>
+          <span><span class="key kX">X</span></span><span>Hammer swing (first strike!)</span>
+          <span><span class="key kY">Y</span></span><span>Fold — once the curse is yours</span>
+        </div>
+        <button id="startBtn">▶&nbsp; Start adventure</button>
+        <p style="margin-bottom:0;opacity:.7;font-size:13px">Gamepad, keyboard (Z/X/C/V or J/K/U/I), or the on-screen joystick + buttons.</p>
+      </div>
+    </div>
+
+    <div id="end" class="overlay hidden">
+      <div id="endCard">
+        <h2 id="endTitle">The Vale unfolds.</h2>
+        <p id="endText"></p>
+        <button id="againBtn">↺&nbsp; Play again</button>
+      </div>
+    </div>
+
+    <div id="touch" aria-hidden="false">
+      <div class="stick" id="stick" aria-label="Joystick — drag to move in any direction">
+        <div class="stick-base"></div>
+        <div class="stick-knob" id="stickKnob"></div>
+      </div>
+      <div class="face">
+        <button class="fY" data-btn="Y" aria-label="Y button">Y</button>
+        <button class="fX" data-btn="X" aria-label="X button">X</button>
+        <button class="fB" data-btn="B" aria-label="B button">B</button>
+        <button class="fA" data-btn="A" aria-label="A button">A</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   CREASEFALL — a Paper-Mario-style demo.
+   Real-time 2.5D overworld -> touch an enemy -> turn-based
+   battle with timed action commands. Animated at 24fps:
+   the simulation only ever advances in 1/24s steps.
+   ============================================================ */
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var W = 960, H = 540, STEP = 1/24;
+function $(id){ return document.getElementById(id); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,k){ return a+(b-a)*k; }
+function rand(a,b){ return a+Math.random()*(b-a); }
+function irand(a,b){ return Math.floor(rand(a,b+1)); }
+function easeOut(k){ return 1-Math.pow(1-k,3); }
+
+/* ---------------- input: one controller, three sources ---------------- */
+var held = {}, pressedQ = [];
+function press(btn){ pressedQ.push(btn); }
+var KEYMAP = {
+  ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right',
+  ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
+  KeyZ:'A', KeyJ:'A', Enter:'A', KeyX:'B', KeyK:'B', Space:'B',
+  KeyC:'X', KeyU:'X', KeyV:'Y', KeyI:'Y'
+};
+window.addEventListener('keydown', function(e){
+  var b = KEYMAP[e.code]; if(!b) return;
+  e.preventDefault();
+  if(!held[b]) press(b);
+  held[b] = true;
+});
+window.addEventListener('keyup', function(e){ var b = KEYMAP[e.code]; if(b) held[b] = false; });
+document.querySelectorAll('#touch button').forEach(function(el){
+  var b = el.getAttribute('data-btn');
+  function dn(e){ e.preventDefault(); document.body.classList.add('touch');
+    if(!held[b]) press(b); held[b] = true; el.classList.add('on'); }
+  function up(e){ e.preventDefault(); held[b] = false; el.classList.remove('on'); }
+  el.addEventListener('pointerdown', dn);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerleave', up);
+});
+/* Virtual analog joystick + physical stick: raw vectors, magnitude 0..1.
+   Movement follows angle AND magnitude — no snapping to four directions. */
+var stickVec = { x:0, y:0 }, padVec = { x:0, y:0 };
+function analogVec(x, y){
+  var m = Math.hypot(x, y), DZ = 0.14;
+  if(m < DZ) return { x:0, y:0, mag:0 };
+  var mag = Math.min(1, (m - DZ) / (1 - DZ)), s = mag / m;
+  return { x:x*s, y:y*s, mag:mag };
+}
+function moveVector(){
+  var v = analogVec(stickVec.x, stickVec.y);
+  if(v.mag > 0) return v;
+  v = analogVec(padVec.x, padVec.y);
+  if(v.mag > 0) return v;
+  var mx = (held.right?1:0) - (held.left?1:0);
+  var mz = (held.down?1:0) - (held.up?1:0);
+  if(!mx && !mz) return { x:0, y:0, mag:0 };
+  var m = Math.hypot(mx, mz);
+  return { x:mx/m, y:mz/m, mag:1 };
+}
+/* Flicking the joystick navigates battle menus, like the old D-pad did. */
+var stickNavDir = null, stickNavT = 0;
+function updateStickNav(){
+  var m = Math.hypot(stickVec.x, stickVec.y);
+  if(m < 0.35){ stickNavDir = null; stickNavT = 0; return; }
+  if(m < 0.55) return;
+  var dir = Math.abs(stickVec.x) > Math.abs(stickVec.y)
+    ? (stickVec.x > 0 ? 'right' : 'left')
+    : (stickVec.y > 0 ? 'down' : 'up');
+  if(dir !== stickNavDir){ stickNavDir = dir; stickNavT = 0; press(dir); }
+  else { stickNavT += STEP; if(stickNavT >= 0.3){ stickNavT = 0; press(dir); } }
+}
+(function(){
+  var el = $('stick'), knob = $('stickKnob'), pid = null, MAX = 42;
+  function setFromEvent(e){
+    var r = el.getBoundingClientRect();
+    var dx = e.clientX - (r.left + r.width/2);
+    var dy = e.clientY - (r.top + r.height/2);
+    var d = Math.hypot(dx, dy);
+    if(d > MAX){ dx *= MAX/d; dy *= MAX/d; }
+    stickVec.x = dx/MAX; stickVec.y = dy/MAX;
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  }
+  function end(e){
+    if(pid === null || e.pointerId !== pid) return;
+    pid = null; stickVec.x = 0; stickVec.y = 0;
+    el.classList.remove('active');
+    knob.style.transform = 'translate(0px,0px)';
+  }
+  el.addEventListener('pointerdown', function(e){
+    e.preventDefault(); document.body.classList.add('touch');
+    pid = e.pointerId; el.classList.add('active');
+    try { el.setPointerCapture(pid); } catch(_){}
+    setFromEvent(e);
+  });
+  el.addEventListener('pointermove', function(e){
+    if(e.pointerId !== pid) return;
+    e.preventDefault(); setFromEvent(e);
+  });
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+})();
+window.addEventListener('touchstart', function(){ document.body.classList.add('touch'); }, {passive:true});
+var padPrev = {};
+function pollPad(){
+  var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  var gp = null;
+  for(var i=0;i<pads.length;i++){ if(pads[i] && pads[i].connected){ gp = pads[i]; break; } }
+  if(!gp){ padVec.x = 0; padVec.y = 0; return; }
+  padVec.x = clamp(gp.axes[0] || 0, -1, 1);
+  padVec.y = clamp(gp.axes[1] || 0, -1, 1);
+  var now = {};
+  now.A = !!(gp.buttons[0] && gp.buttons[0].pressed);
+  now.B = !!(gp.buttons[1] && gp.buttons[1].pressed);
+  now.X = !!(gp.buttons[2] && gp.buttons[2].pressed);
+  now.Y = !!(gp.buttons[3] && gp.buttons[3].pressed);
+  now.up    = !!(gp.buttons[12] && gp.buttons[12].pressed) || (gp.axes[1]||0) < -0.45;
+  now.down  = !!(gp.buttons[13] && gp.buttons[13].pressed) || (gp.axes[1]||0) >  0.45;
+  now.left  = !!(gp.buttons[14] && gp.buttons[14].pressed) || (gp.axes[0]||0) < -0.45;
+  now.right = !!(gp.buttons[15] && gp.buttons[15].pressed) || (gp.axes[0]||0) >  0.45;
+  if(gp.buttons[9] && gp.buttons[9].pressed) now.A = true; /* start = confirm */
+  for(var k in now){
+    if(now[k] && !padPrev[k]) press(k);
+    if(now[k]) held[k] = true; else if(padPrev[k]) held[k] = false;
+  }
+  padPrev = now;
+}
+
+/* ---------------- fullscreen / maximize ---------------- */
+$('fsBtn').addEventListener('click', function(){
+  var st = $('stage');
+  if(document.fullscreenElement){ document.exitFullscreen(); st.classList.remove('maxed'); return; }
+  if(st.requestFullscreen){ st.requestFullscreen().catch(function(){ st.classList.toggle('maxed'); }); }
+  else st.classList.toggle('maxed');
+});
+document.addEventListener('fullscreenchange', function(){
+  if(!document.fullscreenElement) $('stage').classList.remove('maxed');
+});
+
+/* ---------------- game state ---------------- */
+var WORLD_W = 3600, GATE_X = 2260;
+var G;
+function newGame(){
+  G = {
+    mode:'title', t:0, cam:0, shake:0, flash:0,
+    hero:{ x:240, depth:46, z:0, vz:0, face:1, flip:1, walk:0, moving:false,
+           folded:false, hammerT:0, squash:0, hurtT:0 },
+    trail:[], partner:{ x:180, depth:52, flap:0 },
+    party:[
+      { id:'pell', name:'Pell', hp:20, max:20 },
+      { id:'tuck', name:'Tuck', hp:14, max:14 }
+    ],
+    fp:10, fpMax:10, coins:0, xp:0, level:1,
+    items:{ shroom:3, syrup:2 },
+    curse:false, bossDone:false, vistaSeen:false,
+    battleCooldown:0, toastT:0,
+    floaters:[], particles:[],
+    enemies:[
+      { id:1, type:'crumpling', x:1180, depth:40, home:1180, dir:1, t:rand(0,9), alive:true },
+      { id:2, type:'crumpling', x:1520, depth:70, home:1520, dir:-1, t:rand(0,9), alive:true },
+      { id:3, type:'staple',    x:1850, depth:48, home:1850, dir:1, t:rand(0,9), alive:true },
+      { id:4, type:'inklet',    x:2620, depth:58, home:2620, dir:-1, t:rand(0,9), alive:true },
+      { id:5, type:'staple',    x:2900, depth:38, home:2900, dir:1, t:rand(0,9), alive:true },
+      { id:6, type:'boss',      x:3300, depth:46, home:3300, dir:-1, t:0, alive:true, boss:true }
+    ],
+    npcs:[
+      { id:'elder', name:'Elder Fold', x:520, depth:30, kind:'elder', face:-1 },
+      { id:'mimi',  name:'Mimi the Postmouse', x:940, depth:72, kind:'mouse', face:1 },
+      { id:'carto', name:'The Cartographer', x:2480, depth:26, kind:'carto', face:-1 }
+    ],
+    chests:[
+      { id:'c1', x:760, depth:18, opened:false, kind:'shroom' },
+      { id:'curse', x:2060, depth:44, opened:false, kind:'curse' }
+    ],
+    coinsField:[], dlg:null, battle:null, near:null
+  };
+  var coinSpots = [640,700,1040,1100,1340,1400,1680,1740,1960,2380,2440,2760,2820,3080,3140];
+  coinSpots.forEach(function(x,i){ G.coinsField.push({ x:x, depth:22+(i%3)*26, z:(i%2?46:16), got:false, ph:i*0.7 }); });
+  updateHUD(); hideBattleUI();
+  $('dialogue').classList.add('hidden');
+  $('end').classList.add('hidden');
+}
+var ENEMY_TYPES = {
+  crumpling:{ name:'Crumpling', hp:7,  atk:2, def:0, xp:8,  coins:4 },
+  staple:   { name:'Stapleback',hp:10, atk:3, def:1, xp:12, coins:6 },
+  inklet:   { name:'Inklet',    hp:6,  atk:3, def:0, xp:10, coins:5 },
+  boss:     { name:'LORD CREASE', hp:30, atk:4, def:1, xp:40, coins:60 }
+};
+
+/* ---------------- HUD / toast / dialogue ---------------- */
+function updateHUD(){
+  $('hpTxt').textContent = Math.max(0,G.party[0].hp) + '/' + G.party[0].max;
+  $('fpTxt').textContent = G.fp + '/' + G.fpMax;
+  $('coinTxt').textContent = G.coins;
+  renderNameplates();
+}
+function toast(msg, secs){
+  var el = $('toast'); el.textContent = msg; el.classList.remove('hidden');
+  G.toastT = secs || 2.6;
+}
+function say(lines, onDone){
+  G.dlg = { lines:lines, i:0, chars:0, onDone:onDone||null };
+  G.mode = 'dialogue';
+  showDlgLine();
+}
+function showDlgLine(){
+  var L = G.dlg.lines[G.dlg.i];
+  $('dlgName').textContent = L[0];
+  $('dlgName').style.background = L[2] || '#e63946';
+  $('dlgText').textContent = '';
+  $('dialogue').classList.remove('hidden');
+  G.dlg.chars = 0;
+}
+function advanceDlg(){
+  var L = G.dlg.lines[G.dlg.i];
+  if(G.dlg.chars < L[1].length){ G.dlg.chars = L[1].length; $('dlgText').textContent = L[1]; return; }
+  G.dlg.i++;
+  if(G.dlg.i >= G.dlg.lines.length){
+    var cb = G.dlg.onDone; G.dlg = null;
+    $('dialogue').classList.add('hidden');
+    if(G.mode==='dialogue') G.mode = 'explore';
+    if(cb) cb();
+  } else showDlgLine();
+}
+$('dialogue').addEventListener('click', function(){ if(G.dlg) advanceDlg(); });
+
+/* ---------------- particles & floaters ---------------- */
+function burst(x,y,n,colors,spread,up){
+  for(var i=0;i<n;i++) G.particles.push({
+    x:x, y:y, vx:rand(-spread,spread), vy:rand(-up,up*0.3),
+    rot:rand(0,6.3), vr:rand(-9,9), s:rand(4,11),
+    c:colors[irand(0,colors.length-1)], t:0, life:rand(.5,1.1), world:(G.mode!=='battle')
+  });
+}
+function floater(x,y,txt,color,big){
+  G.floaters.push({ x:x, y:y, txt:txt, color:color||'#fff', t:0, big:!!big, world:(G.mode!=='battle') });
+}
+var PAPER_BITS = ['#fff6df','#ffe9a8','#f7c8c8','#bfe3f2','#ffffff'];
+
+/* ============================================================
+   OVERWORLD
+   ============================================================ */
+function groundY(depth){ return 408 + depth; }           /* depth 0..96 */
+function depthScale(depth){ return 0.82 + depth/96*0.34; }
+
+function nearestInteract(){
+  var h = G.hero, best = null, bd = 95;
+  function consider(x, depth, label, fn){
+    var d = Math.abs(x-h.x) + Math.abs(depth-h.depth)*1.4;
+    if(d < bd){ bd = d; best = { label:label, fn:fn }; }
+  }
+  G.npcs.forEach(function(n){ consider(n.x, n.depth, 'Talk', function(){ talkTo(n); }); });
+  G.chests.forEach(function(c){ if(!c.opened) consider(c.x, c.depth, 'Open', function(){ openChest(c); }); });
+  consider(330, 16, 'Rest at the fountain', restAtFountain);
+  consider(1010, 20, 'Read', function(){ say([['Sign','MEADOW OF LOOSE LEAVES. Mind the Crumplings. They were letters once. Nobody wrote back.','#2a9d8f']]); });
+  consider(2160, 20, 'Read', function(){ say([['Sign','THE SLIT GATE. Only the folded may pass. The unfolded must knock, and knocking is rude.','#2a9d8f']]); });
+  return best;
+}
+function talkTo(n){
+  if(n.id==='elder') say([
+    ['Elder Fold','Ah, Pell. And Tuck, still refusing to be a letter.','#4361ee'],
+    ['Elder Fold','Listen. This world asks one thing of us: be folded without tearing. Everything past the Slit Gate has forgotten how.','#4361ee'],
+    ['Tuck','Lord Crease is ironing the Vale flat, Pell. Flat! No hills, no creases, no surprises.','#2a9d8f'],
+    ['Elder Fold','Take the meadow road east. Bop what bumps into you — press A the instant you land, and again, and again. That timing is the whole art.','#4361ee'],
+    ['Elder Fold','And if you find a black chest… some curses are just abilities wearing a scary hat.','#4361ee']
+  ]);
+  else if(n.id==='mimi') say([
+    ['Mimi','Special delivery: one (1) warning!','#e07a2f'],
+    ['Mimi','Staplebacks have spikes, sweetie. Jump on one and YOU get the ouch. Hammer them instead — X out here, or pick Hammer in a fight.','#e07a2f'],
+    ['Mimi','And when something lunges at you, tap A right before it lands to guard. Tap B even later for a superguard. Postmouse honour.','#e07a2f']
+  ]);
+  else say([
+    ['The Cartographer','I have mapped this valley four hundred times. It folds differently every night.','#7b2d8b'],
+    ['The Cartographer','Look up, courier. The moon here is a page that never got turned. Some places you arrive at and simply… have no words. That is the correct response.','#7b2d8b'],
+    ['Tuck','…oh.','#2a9d8f']
+  ]);
+}
+function openChest(c){
+  c.opened = true;
+  burst(c.x, groundY(c.depth)-40, 22, PAPER_BITS, 130, 190);
+  if(c.kind==='shroom'){
+    G.items.shroom++;
+    say([['','You got a Paper Mushroom! Restores 8 HP in battle. (You now have '+G.items.shroom+'.)','#57b24a']]);
+  } else {
+    G.curse = true;
+    say([
+      ['','A cold wind folds out of the chest and wraps around you like a hand deciding your shape…','#333'],
+      ['','CURSE LEARNED: FOLD! Press Y to fold yourself paper-thin. Folded, you can slip through slits. Press Y again to unfold.','#7b2d8b'],
+      ['Tuck','You look like a bookmark. A brave, brave bookmark.','#2a9d8f']
+    ], function(){ toast('Y — Fold / unfold', 3); });
+  }
+}
+function restAtFountain(){
+  G.party.forEach(function(p){ p.hp = p.max; });
+  G.fp = G.fpMax; updateHUD();
+  burst(G.hero.x, groundY(G.hero.depth)-50, 26, ['#bfe3f2','#ffffff','#8fd3e8'], 90, 220);
+  toast('HP and FP restored. The water is just very thin paper.', 2.8);
+}
+
+function tickExplore(){
+  var h = G.hero;
+  if(G.battleCooldown > 0) G.battleCooldown -= STEP;
+  var mv = moveVector();
+  var speed = h.folded ? 175 : 245;
+  h.moving = mv.mag > 0;
+  if(h.moving){
+    if(Math.abs(mv.x) > 0.08) h.face = mv.x > 0 ? 1 : -1;
+    h.x += mv.x * speed * STEP;
+    /* depth axis is compressed on the 2.5D ground plane */
+    h.depth = clamp(h.depth + mv.y * speed * 0.61 * STEP, 2, 94);
+  }
+  h.flip = lerp(h.flip, h.face, 0.35);   /* paper flip-turn */
+  if(Math.abs(h.flip) < 0.08) h.flip = 0.08 * h.face;
+  /* the Slit Gate */
+  if(!h.folded){
+    if(h.x > GATE_X-46 && h.x < GATE_X) h.x = GATE_X-46;
+    if(h.x < GATE_X+46 && h.x > GATE_X) h.x = GATE_X+46;
+  }
+  h.x = clamp(h.x, 60, WORLD_W-60);
+  if(h.moving && h.z === 0) h.walk += STEP * 11 * (0.45 + 0.55*mv.mag); else h.walk = lerp(h.walk, Math.round(h.walk/Math.PI)*Math.PI, 0.4);
+  /* jump physics */
+  if(h.z > 0 || h.vz > 0){
+    h.z += h.vz * STEP; h.vz -= 1500 * STEP;
+    if(h.z <= 0){ h.z = 0; h.vz = 0; h.squash = 1;
+      burst(h.x, groundY(h.depth), 6, PAPER_BITS, 70, 40); }
+  }
+  if(h.squash > 0) h.squash = Math.max(0, h.squash - STEP*5);
+  if(h.hammerT > 0) h.hammerT -= STEP;
+  if(h.hurtT > 0) h.hurtT -= STEP;
+  /* partner trails behind */
+  G.trail.unshift({ x:h.x - h.face*8, depth:h.depth + 6 });
+  if(G.trail.length > 40) G.trail.pop();
+  var tp = G.trail[Math.min(16, G.trail.length-1)] || h;
+  G.partner.x = lerp(G.partner.x, tp.x, 0.16);
+  G.partner.depth = lerp(G.partner.depth, tp.depth, 0.16);
+  G.partner.flap += STEP * (h.moving ? 16 : 7);
+  /* camera */
+  var target = clamp(h.x - W*0.42, 0, WORLD_W - W);
+  G.cam = lerp(G.cam, target, 0.09);
+  /* vista moment */
+  if(!G.vistaSeen && h.x > GATE_X + 130){
+    G.vistaSeen = true;
+    say([
+      ['','Past the gate, the sky is a page half-turned. A paper moon hangs so low you could fold it shut. Pages drift upward like slow snow that changed its mind.','#4361ee'],
+      ['Tuck','…oh.','#2a9d8f'],
+      ['Pell','Yeah.','#c22f3d']
+    ]);
+    return;
+  }
+  /* coins */
+  G.coinsField.forEach(function(c){
+    if(c.got) return;
+    if(Math.abs(c.x-h.x) < 34 && Math.abs(c.depth-h.depth) < 26 && Math.abs((c.z)-(h.z+34)) < 46){
+      c.got = true; G.coins++; updateHUD();
+      floater(c.x, groundY(c.depth)-c.z-30, '+1', '#ffb703');
+      burst(c.x, groundY(c.depth)-c.z, 8, ['#ffb703','#ffe9a8'], 80, 120);
+    }
+  });
+  /* enemies wander; touch = battle */
+  G.enemies.forEach(function(e){
+    if(!e.alive) return;
+    e.t += STEP;
+    if(!e.boss){
+      e.x += e.dir * 34 * STEP;
+      if(Math.abs(e.x - e.home) > 130) e.dir *= -1;
+      if(Math.sin(e.t*0.7) > 0.995) e.dir *= -1;
+    }
+    if(G.battleCooldown <= 0 && Math.abs(e.x-h.x) < 46 && Math.abs(e.depth-h.depth) < 30 && h.z < 26){
+      startBattle(e, false);
+    }
+  });
+  /* prompt */
+  G.near = nearestInteract();
+  var pr = $('prompt');
+  if(G.near && G.mode==='explore'){
+    pr.innerHTML = '<b>A</b>' + G.near.label;
+    pr.classList.remove('hidden');
+  } else pr.classList.add('hidden');
+}
+function explorePress(btn){
+  var h = G.hero;
+  if(btn === 'B' && h.z === 0 && !h.folded){ h.vz = 560; h.z = 1; h.squash = -0.6; }
+  else if(btn === 'B' && h.folded){ toast('Too thin to jump. Unfold with Y.', 1.6); }
+  else if(btn === 'X' && h.hammerT <= 0){
+    h.hammerT = 0.34;
+    var hit = null;
+    G.enemies.forEach(function(e){
+      if(e.alive && Math.abs((e.x-h.x) - h.face*52) < 44 && Math.abs(e.depth-h.depth) < 34) hit = e;
+    });
+    if(hit && G.battleCooldown <= 0) startBattle(hit, true);
+  }
+  else if(btn === 'Y'){
+    if(!G.curse){ toast('You are not cursed. Yet.', 1.8); }
+    else {
+      h.folded = !h.folded;
+      burst(h.x, groundY(h.depth)-40, 14, PAPER_BITS, 90, 140);
+      toast(h.folded ? 'Folded thin. Slits fear you now.' : 'Unfolded. Full width restored.', 1.8);
+    }
+  }
+  else if(btn === 'A' && G.near){ $('prompt').classList.add('hidden'); G.near.fn(); }
+}
+
+/* ============================================================
+   BATTLE — turn based, timed action commands
+   ============================================================ */
+var B = null;
+function hideBattleUI(){
+  $('battleDock').classList.add('hidden');
+  $('battleMenu').classList.add('hidden');
+  $('nameplates').classList.add('hidden');
+  $('battleLog').classList.add('hidden');
+  $('timingCue').classList.add('hidden');
+  document.body.classList.remove('battle');
+}
+function battleLog(msg){
+  $('battleLogTxt').textContent = msg;
+  $('battleDock').classList.remove('hidden');
+  $('battleLog').classList.remove('hidden');
+}
+function startBattle(overEnemy, firstStrike){
+  var squad = [overEnemy.type];
+  if(!overEnemy.boss && Math.random() < 0.55){
+    squad.push(Math.random() < 0.5 ? 'crumpling' : (overEnemy.type==='staple' ? 'inklet' : 'crumpling'));
+  }
+  if(overEnemy.boss) squad = ['crumpling','boss','inklet'];
+  B = {
+    over:overEnemy, boss:!!overEnemy.boss, round:1,
+    enemies: squad.map(function(type,i){
+      var t = ENEMY_TYPES[type];
+      return { type:type, name:t.name, hp:t.hp, max:t.hp, atk:t.atk, def:t.def,
+               xp:t.xp, coins:t.coins, slot:i, ox:0, oy:0, rot:0, squash:0,
+               flash:0, dead:false, deadT:0, shield:0, phase2:false };
+    }),
+    actors:[
+      { id:'pell', name:'Pell', ox:0, oy:0, rot:0, squash:0, flash:0, guard:false, defend:false },
+      { id:'tuck', name:'Tuck', ox:0, oy:0, rot:0, squash:0, flash:0, guard:false, defend:false }
+    ],
+    actorIdx:0, phase:'intro', queue:[], step:null, stepT:0,
+    menu:[], sel:0, ringFloat:0, ringSig:null, pending:null, timing:null, timingBar:null, mash:0,
+    enemyIdx:0, firstStrike:firstStrike
+  };
+  G.battle = B; G.mode = 'battle';
+  document.body.classList.add('battle');
+  $('prompt').classList.add('hidden');
+  $('nameplates').classList.remove('hidden');
+  renderNameplates(); updateHUD();
+  if(firstStrike){
+    var e0 = B.enemies[0];
+    e0.hp = Math.max(1, e0.hp - 2); e0.flash = 0.3;
+    battleLog('First strike! Your hammer got there first. ' + e0.name + ' takes 2.');
+  } else if(B.boss){
+    battleLog('LORD CREASE: “I shall iron this valley — and you — perfectly flat.”');
+  } else {
+    battleLog(B.enemies.map(function(e){return e.name;}).join(' and ') + ' appeared!');
+  }
+  queueStep(1.15, null, function(){ beginActorTurn(); });
+}
+function isPortraitStage(){ return window.matchMedia('(orientation:portrait) and (max-width:760px)').matches; }
+function isCompactLandscape(){ return window.matchMedia('(orientation:landscape) and (max-height:520px)').matches; }
+/* Landscape raises the platform so the log+menu dock lives in the theatre pit
+   below the plates; portrait keeps the fighters low in the frame with the
+   dock stacked directly underneath the canvas. */
+function battleFloorY(){ return isPortraitStage() ? 424 : 286; }
+function actorPos(i){
+  var y = battleFloorY();
+  if(isPortraitStage()) return i===0 ? {x:300,y:y} : {x:132,y:y};
+  return i===0 ? {x:292,y:y} : {x:152,y:y};
+}
+function enemyPos(e){
+  var n = B.enemies.length, y = battleFloorY();
+  var xs = isPortraitStage()
+    ? (n===1 ? [700] : n===2 ? [610,805] : [555,715,845])
+    : (n===1 ? [700] : n===2 ? [640,806] : [585,715,845]);
+  if(e.type==='boss') return { x:715, y:y };
+  return { x:xs[e.slot], y:y };
+}
+/* Status lives on the stage: a nameplate under each fighter's slot,
+   so eyes never leave the action to check HP. */
+function plateTop(kind, slot, isBoss){
+  if(isPortraitStage()){
+    if(kind==='tuck') return 'calc(var(--st) + 35.8vw)';
+    if(kind==='enemy' && slot===1) return 'calc(var(--st) + 39.4vw)';
+    return 'calc(var(--st) + 45.6vw)';
+  }
+  if(isCompactLandscape()){
+    /* short stage: plates ride above heads, clear of the dock */
+    if(kind==='pell') return '5%';
+    if(isBoss) return '3%';
+    return '23%';
+  }
+  if(kind==='tuck') return '50%';
+  if(kind==='enemy' && slot===1 && B.enemies.length===3) return '50%';
+  return '55.6%';
+}
+function plateHTML(cls, leftPct, top, name, hp, max, subHTML, def){
+  return '<div class="plate ' + cls + '" style="left:' + leftPct + '%;top:' + top + '">' +
+    (def>0 ? '<span class="def">DEF ' + def + '</span>' : '') +
+    '<div class="row"><span class="nm">' + name + '</span>' +
+    '<span class="nums">' + Math.max(0,hp) + '/' + max + '</span></div>' +
+    '<div class="bar' + (hp/max<=0.35?' low':'') + '"><i style="width:' + clamp(hp/max*100,0,100) + '%"></i></div>' +
+    (subHTML||'') + '</div>';
+}
+function renderNameplates(){
+  var box = $('nameplates');
+  if(!B){ box.innerHTML=''; return; }
+  var html = '';
+  G.party.forEach(function(p,i){
+    var pos = actorPos(i);
+    var active = B.phase==='menu' && B.actorIdx===i && p.hp>0;
+    var sub = i===0
+      ? '<div class="sub"><span>FP ' + G.fp + '/' + G.fpMax + '</span><span class="bar fp"><i style="width:' + clamp(G.fp/G.fpMax*100,0,100) + '%"></i></span></div>'
+      : (p.hp<=0 || B.actors[i].defend)
+        ? '<div class="sub" style="color:#5a6b52"><span>' + (p.hp<=0?'down':'defending') + '</span></div>' : '';
+    html += plateHTML((active?'active ':'') + (p.hp<=0?'down':''), pos.x/W*100,
+      plateTop(i===0?'pell':'tuck', i, false), p.name, p.hp, p.max, sub, 0);
+  });
+  var alive = B.enemies.filter(function(e){ return !e.dead; });
+  B.enemies.forEach(function(e){
+    var pos = enemyPos(e);
+    var targeted = B.pending==='target' && alive[B.sel]===e;
+    html += plateHTML('enemy' + (e.type==='boss'?' boss':'') + (targeted?' target':'') + (e.dead?' down':''),
+      pos.x/W*100, plateTop('enemy', e.slot, e.type==='boss'),
+      e.name, e.hp, e.max, '', e.def + e.shield);
+  });
+  box.innerHTML = html;
+}
+window.addEventListener('resize', function(){ if(B) renderNameplates(); });
+/* ---- step sequencer ---- */
+function queueStep(dur, update, end, timing){
+  B.queue.push({ dur:dur, update:update, end:end, timing:timing||null });
+}
+function queueFront(dur, update, end, timing){
+  B.queue.unshift({ dur:dur, update:update, end:end, timing:timing||null });
+}
+function runQueue(){
+  if(!B.step && B.queue.length){
+    B.step = B.queue.shift(); B.stepT = 0;
+    B.timing = B.step.timing ? Object.assign({ resolved:false, success:false, btn:null }, B.step.timing) : null;
+    if(B.timing && B.timing.cue){
+      $('cueBtn').textContent = B.timing.cueBtn || 'A';
+      $('cueBtn').style.background = (B.timing.cueBtn==='B') ? '#f4a261' : '#e63946';
+      $('cueCap').textContent = B.timing.cue;
+      $('timingCue').classList.remove('hidden');
+    }
+  }
+  if(B.step){
+    B.stepT += STEP;
+    var k = clamp(B.stepT / B.step.dur, 0, 1);
+    if(B.step.update) B.step.update(k);
+    if(B.stepT >= B.step.dur){
+      var st = B.step; B.step = null;
+      $('timingCue').classList.add('hidden');
+      var timing = B.timing; B.timing = null; B.timingBar = null;
+      if(st.end) st.end(timing);
+    }
+  }
+}
+function battlePress(btn){
+  if(B.phase==='menu'){
+    if(btn==='up' || btn==='left'){ B.sel = (B.sel + B.menu.length - 1) % B.menu.length; renderMenu(); }
+    else if(btn==='down' || btn==='right'){ B.sel = (B.sel + 1) % B.menu.length; renderMenu(); }
+    else if(btn==='A'){ chooseMenu(B.sel); }
+    else if(btn==='B' && B.pending){ B.pending = null; openMenu(); }
+    return;
+  }
+  /* timing inputs during animation */
+  var tm = B.timing;
+  if(tm && !tm.resolved && (btn==='A' || btn==='B')){
+    var k = B.step ? B.stepT / B.step.dur : 0;
+    if(tm.mash){ if(btn==='A'){ B.mash++; } return; }
+    if(tm.bar){
+      tm.resolved = true; tm.btn = btn;
+      tm.success = (k >= tm.from && k <= tm.to);
+      tm.k = k;
+      if(tm.success) floater(480, 300, 'NICE!', '#57b24a', true);
+      return;
+    }
+    if(btn === 'A' || btn === 'B'){
+      /* guard windows: A wide, B superguard narrow */
+      if(tm.guard){
+        if(btn==='B' && k >= tm.superFrom){ tm.resolved = true; tm.success = true; tm.btn = 'B'; }
+        else if(btn==='A' && k >= tm.from){ tm.resolved = true; tm.success = true; tm.btn = 'A'; }
+        else if(k < tm.from){ tm.resolved = true; tm.success = false; tm.btn = btn; floater(300,300,'Too soon!','#e63946'); }
+        return;
+      }
+      if(btn !== (tm.btnWanted || 'A')) return;
+      tm.resolved = true; tm.btn = btn;
+      tm.success = (k >= tm.from && k <= tm.to);
+      if(tm.success) floater(560, 290, 'NICE!', '#57b24a', true);
+      else floater(560, 290, k < tm.from ? 'Too soon!' : 'Too late!', '#e63946');
+    }
+  }
+}
+/* ---- menus ---- */
+function openMenu(){
+  B.phase = 'menu'; B.pending = null;
+  var a = B.actors[B.actorIdx];
+  $('menuTitle').textContent = a.name + ' — round ' + B.round;
+  if(a.id==='pell'){
+    B.menu = [
+      { label:'Jump', sub:'A on landing!', act:'jump' },
+      { label:'Hammer', sub:'stop in the green', act:'hammer' },
+      { label:'Crumple Burst', sub:'4 FP · mash A', act:'crumple', cost:4 },
+      { label:'Item', sub:'🍄×'+G.items.shroom+'  ✦×'+G.items.syrup, act:'item' },
+      { label:'Defend', sub:'halve next hit', act:'defend' },
+      { label:'Run', sub:B.boss?'no.':'flee the fight', act:'run', disabled:B.boss }
+    ];
+  } else {
+    B.menu = [
+      { label:'Peck', sub:'A as the ring closes', act:'peck' },
+      { label:'Paper Gust', sub:'3 FP · hits all', act:'gust', cost:3 },
+      { label:'Item', sub:'🍄×'+G.items.shroom+'  ✦×'+G.items.syrup, act:'item' },
+      { label:'Defend', sub:'halve next hit', act:'defend' }
+    ];
+  }
+  B.sel = 0; renderMenu(); renderNameplates();
+}
+/* ---- the decision keyring ----
+   Options sit equispaced on a circle (one step = 360/max(n,6) degrees).
+   The front key is the only one fully facing you; its neighbours peek
+   from behind at an angle, everything further round is hidden behind
+   the ring. Drag across it to rotate; it snaps to the nearest key.
+   Tap the focused key (or press A) to choose it. */
+function ringStep(){ return (Math.PI*2) / Math.max(B.menu.length, 6); }
+function ringSyncToSel(){
+  var n = B.menu.length;
+  if(B.ringFloat === undefined || B.ringFloat === null) B.ringFloat = B.sel;
+  var diff = ((B.sel - B.ringFloat) % n + n) % n;
+  if(diff > n/2) diff -= n;
+  B.ringFloat += diff;
+}
+function positionRing(){
+  var box = $('menuItems'), n = B.menu.length, step = ringStep();
+  var R = Math.min(178, box.clientWidth * 0.42);
+  Array.prototype.forEach.call(box.querySelectorAll('.ringItem'), function(el){
+    var i = parseInt(el.getAttribute('data-i'), 10);
+    var rel = ((i - B.ringFloat) % n + n) % n;
+    if(rel > n/2) rel -= n;
+    var ang = rel * step, cos = Math.cos(ang);
+    var x = Math.sin(ang) * R;
+    var y = -(1 - cos) * 62;
+    var scale = 0.6 + 0.4 * Math.max(0, cos);
+    var opacity = cos <= 0.02 ? 0 : 0.28 + 0.72 * Math.pow(cos, 1.6);
+    el.style.transform = 'translate(-50%,-50%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)' +
+      ' rotate(' + (rel * 7).toFixed(1) + 'deg) scale(' + scale.toFixed(3) + ')';
+    el.style.opacity = opacity.toFixed(3);
+    el.style.zIndex = String(20 + Math.round(cos * 10));
+    el.style.pointerEvents = opacity < 0.05 ? 'none' : 'auto';
+    var focused = Math.abs(rel) < 0.5;
+    el.classList.toggle('focused', focused);
+    el.setAttribute('aria-current', focused ? 'true' : 'false');
+    el.tabIndex = focused ? 0 : -1;
+  });
+  $('ringCount').textContent = (B.sel+1) + ' / ' + n;
+}
+function renderMenu(){
+  ringSyncToSel();
+  var sig = $('menuTitle').textContent + '|' + B.menu.map(function(m){
+    return m.label + ':' + m.sub + ':' + ((m.disabled || (m.cost && G.fp < m.cost)) ? 'x' : '');
+  }).join('|');
+  if(B.ringSig !== sig){
+    B.ringSig = sig;
+    var html = '<div class="ringCircle"></div>';
+    B.menu.forEach(function(m,i){
+      var dis = m.disabled || (m.cost && G.fp < m.cost);
+      html += '<button class="ringItem" data-i="' + i + '"' + (dis?' aria-disabled="true"':'') +
+        ' aria-label="' + m.label + (m.sub ? ' — ' + m.sub : '') + '">' +
+        '<span class="lab">' + m.label + '</span><small>' + m.sub + '</small></button>';
+    });
+    $('menuItems').innerHTML = html;
+  }
+  $('battleDock').classList.remove('hidden');
+  $('battleMenu').classList.remove('hidden');
+  positionRing();
+  renderNameplates();
+}
+/* drag to rotate, tap focused to choose, tap a neighbour to bring it round */
+(function(){
+  var box = $('menuItems'), drag = null, suppressClickUntil = 0, wheelAt = 0;
+  box.addEventListener('pointerdown', function(e){
+    if(!B || B.phase !== 'menu') return;
+    drag = { id:e.pointerId, x:e.clientX, float:B.ringFloat, moved:0 };
+    box.classList.add('dragging');
+    try { box.setPointerCapture(e.pointerId); } catch(_){}
+  });
+  box.addEventListener('pointermove', function(e){
+    if(!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x;
+    drag.moved = Math.max(drag.moved, Math.abs(dx));
+    if(drag.moved > 6){
+      e.preventDefault();
+      B.ringFloat = drag.float - dx / 92;   /* drag left: next key swings round */
+      var n = B.menu.length;
+      B.sel = ((Math.round(B.ringFloat) % n) + n) % n;
+      positionRing(); renderNameplates();
+    }
+  });
+  function endDrag(e){
+    if(!drag || e.pointerId !== drag.id) return;
+    var wasDrag = drag.moved > 6;
+    drag = null;
+    box.classList.remove('dragging');
+    if(wasDrag){
+      suppressClickUntil = Date.now() + 350;
+      B.ringFloat = Math.round(B.ringFloat);  /* snap to nearest key */
+      var n = B.menu.length;
+      B.sel = ((B.ringFloat % n) + n) % n;
+      positionRing(); renderNameplates();
+    }
+  }
+  box.addEventListener('pointerup', endDrag);
+  box.addEventListener('pointercancel', endDrag);
+  box.addEventListener('click', function(e){
+    if(!B || B.phase !== 'menu' || Date.now() < suppressClickUntil) return;
+    var el = e.target.closest ? e.target.closest('.ringItem') : null;
+    if(!el) return;
+    var i = parseInt(el.getAttribute('data-i'), 10);
+    if(i === B.sel) chooseMenu(i);
+    else { B.sel = i; renderMenu(); }
+  });
+  box.addEventListener('wheel', function(e){
+    if(!B || B.phase !== 'menu') return;
+    e.preventDefault();
+    var now = Date.now();
+    if(now - wheelAt < 200) return;
+    wheelAt = now;
+    var n = B.menu.length;
+    B.sel = (B.sel + (e.deltaY > 0 ? 1 : -1) + n) % n;
+    renderMenu();
+  }, { passive:false });
+})();
+function chooseMenu(i){
+  var m = B.menu[i]; if(!m) return;
+  if(m.disabled || (m.cost && G.fp < m.cost)){ battleLog(m.cost ? 'Not enough FP!' : 'Not available.'); return; }
+  if(B.pending === 'target'){
+    var alive = B.enemies.filter(function(e){ return !e.dead; });
+    var target = alive[i]; if(!target) return;
+    var act = B.pendingAct;
+    $('battleMenu').classList.add('hidden');
+    performAction(act, target);
+    return;
+  }
+  if(B.pending === 'item'){
+    $('battleMenu').classList.add('hidden');
+    useItem(i===0 ? 'shroom' : 'syrup');
+    return;
+  }
+  if(m.act==='jump' || m.act==='hammer' || m.act==='peck' || m.act==='crumple'){
+    var alive2 = B.enemies.filter(function(e){ return !e.dead; });
+    if(alive2.length === 1){
+      $('battleMenu').classList.add('hidden');
+      performAction(m.act, alive2[0]);
+    } else {
+      B.pending = 'target'; B.pendingAct = m.act;
+      $('menuTitle').textContent = 'Which one?';
+      B.menu = alive2.map(function(e){ return { label:e.name, sub:'HP ' + e.hp + '/' + e.max }; });
+      B.sel = 0; renderMenu();
+    }
+    return;
+  }
+  if(m.act==='item'){
+    B.pending = 'item';
+    $('menuTitle').textContent = 'Use what?';
+    B.menu = [
+      { label:'Paper Mushroom', sub:'+8 HP · ×'+G.items.shroom, disabled:G.items.shroom<=0 },
+      { label:'Star Syrup', sub:'+6 FP · ×'+G.items.syrup, disabled:G.items.syrup<=0 }
+    ];
+    B.sel = 0; renderMenu();
+    return;
+  }
+  $('battleMenu').classList.add('hidden');
+  performAction(m.act, null);
+}
+function beginActorTurn(){
+  if(checkBattleEnd()) return;
+  while(B.actorIdx < 2 && G.party[B.actorIdx].hp <= 0) B.actorIdx++;
+  if(B.actorIdx >= 2){ beginEnemyTurn(); return; }
+  var a = B.actors[B.actorIdx];
+  battleLog(a.name + "'s turn." + (B.round===1 && B.actorIdx===0 ? ' Pick a move — timing is everything.' : ''));
+  openMenu();
+}
+function nextActor(){
+  B.actorIdx++;
+  if(checkBattleEnd()) return;
+  if(B.actorIdx >= 2) beginEnemyTurn(); else beginActorTurn();
+}
+function damageEnemy(e, dmg, label){
+  var real = Math.max(0, dmg - (e.def + e.shield));
+  if(dmg > 0 && real === 0) real = 1;
+  e.hp -= real; e.flash = 0.35; e.squash = 1;
+  var p = enemyPos(e);
+  floater(p.x, p.y - 118, String(real), '#fff', true);
+  burst(p.x, p.y - 60, 12, PAPER_BITS, 120, 160);
+  G.shake = Math.max(G.shake, real >= 5 ? 7 : 3.5);
+  if(label) battleLog(label);
+  renderNameplates();
+  if(e.hp <= 0 && !e.dead){
+    e.dead = true; e.deadT = 0;
+    burst(p.x, p.y - 50, 30, PAPER_BITS, 170, 240);
+    floater(p.x, p.y - 140, 'CRUMPLED!', '#ffb703', true);
+  }
+  if(e.type==='boss' && !e.phase2 && e.hp > 0 && e.hp <= e.max/2){
+    e.phase2 = true; e.atk += 1;
+    battleLog('LORD CREASE unfolds his wings! “THEN WE DO THIS THE SHARP WAY.” Attack up!');
+  }
+  return real;
+}
+function damageParty(idx, dmg, guarded){
+  var p = G.party[idx], a = B.actors[idx];
+  var real = dmg;
+  if(a.defend) real = Math.ceil(real/2);
+  if(guarded === 'A') real = Math.max(0, real - 1);
+  if(guarded === 'B') real = 0;
+  p.hp = Math.max(0, p.hp - real);
+  a.flash = 0.35; a.squash = 1;
+  var pos = actorPos(idx);
+  floater(pos.x, pos.y - 128, guarded==='B' ? '0' : String(real), guarded ? '#57b24a' : '#ff8fa3', true);
+  if(real > 0){ G.shake = Math.max(G.shake, 5); burst(pos.x, pos.y-70, 10, PAPER_BITS, 110, 150); }
+  updateHUD(); renderNameplates();
+  return real;
+}
+/* ---- player actions ---- */
+function performAction(act, target){
+  B.phase = 'anim';
+  var ai = B.actorIdx, a = B.actors[ai], home = actorPos(ai);
+  a.defend = false;
+  function hopTo(e, height, dur, timing, onLand){
+    var tp = enemyPos(e);
+    var sx = home.x + a.ox, sy = home.y + a.oy;
+    var ex = tp.x - 8, ey = tp.y - 64;
+    queueStep(dur, function(k){
+      a.ox = lerp(sx, ex, k) - home.x;
+      a.oy = lerp(sy, ey, k) - home.y - Math.sin(k*Math.PI) * height;
+      a.rot = Math.sin(k*Math.PI) * 0.18;
+    }, function(tm){ a.rot = 0; onLand(tm); }, timing);
+  }
+  function hopHome(dur, done){
+    var sx = home.x + a.ox, sy = home.y + a.oy;
+    queueStep(dur, function(k){
+      a.ox = lerp(sx, home.x, k) - home.x;
+      a.oy = lerp(sy, home.y, k) - home.y - Math.sin(k*Math.PI) * 70;
+    }, function(){ a.ox = 0; a.oy = 0; if(done) done(); });
+  }
+  if(act==='jump'){
+    battleLog('Pell jumps! Press A the instant he lands!');
+    var bounces = 0;
+    (function bounce(){
+      hopTo(target, bounces===0 ? 150 : 95, bounces===0 ? 0.62 : 0.46,
+        { from:0.78, to:1.0, cue:'Press A as you land!', cueBtn:'A' },
+        function(tm){
+          if(target.type==='staple'){
+            battleLog('SPIKES! Jumping on a Stapleback hurts YOU. Hammer it instead!');
+            damageParty(0, 1, null);
+            hopHome(0.5, nextActor); return;
+          }
+          var dmg = tm && tm.success ? 3 : 2;
+          damageEnemy(target, dmg, tm && tm.success ? 'Nice! Clean bounce!' : 'A soft landing…');
+          bounces++;
+          if(tm && tm.success && !target.dead && bounces < 3){
+            /* rebound in place, then bounce again */
+            var tp = enemyPos(target);
+            queueFront(0.3, function(k){
+              a.oy = (tp.y - 64) - home.y - Math.sin(k*Math.PI) * 80;
+            }, function(){ bounce(); });
+          } else hopHome(0.5, nextActor);
+        });
+    })();
+  }
+  else if(act==='hammer'){
+    battleLog('Wind up… stop the needle in the green!');
+    queueStep(0.95, function(k){
+      a.rot = -k * 1.15; a.ox = -k * 14;
+      B.timingBar = k;
+    }, function(tm){
+      a.rot = 0; a.ox = 0;
+      var dmg = 2, msg = 'It slipped! Weak bonk.';
+      if(tm && tm.success){ dmg = 6; msg = 'PERFECT swing!'; }
+      else if(tm && tm.resolved){ dmg = 4; msg = 'Solid bonk.'; }
+      var tp = enemyPos(target);
+      queueFront(0.34, function(k){
+        a.ox = Math.sin(k*Math.PI) * (tp.x - home.x - 66);
+        a.rot = Math.sin(k*Math.PI) * 0.5;
+      }, function(){
+        a.ox = 0; a.rot = 0;
+        damageEnemy(target, dmg, msg);
+        queueStep(0.45, null, nextActor);
+      });
+    }, { bar:true, from:0.66, to:0.87, cue:'Press A in the green!', cueBtn:'A' });
+  }
+  else if(act==='crumple'){
+    G.fp -= 4; updateHUD();
+    battleLog('Pell crumples himself into a ball… MASH A, then EXPLODE out!');
+    B.mash = 0;
+    queueStep(1.25, function(k){
+      a.squash = Math.min(1, k*2.2);
+      a.rot = Math.sin(G.t*40) * 0.12 * k;
+      a.ox = rand(-3,3) * k;
+    }, function(){
+      a.squash = 0; a.rot = 0; a.ox = 0;
+      var dmg = 4 + Math.min(5, Math.floor(B.mash/2));
+      var tp = enemyPos(target);
+      queueFront(0.3, function(k){
+        a.ox = (tp.x - home.x - 40) * easeOut(k);
+        a.oy = -Math.sin(k*Math.PI) * 60;
+        a.rot = k * 6.28;
+      }, function(){
+        a.rot = 0;
+        damageEnemy(target, dmg, 'CRUMPLE BURST! He exploded out of himself for ' + dmg + '!');
+        burst(tp.x, tp.y-70, 34, PAPER_BITS, 220, 260);
+        hopHome(0.5, nextActor);
+      });
+    }, { mash:true, cue:'MASH A!', cueBtn:'A' });
+  }
+  else if(act==='peck'){
+    battleLog('Tuck dives! Press A as the ring closes!');
+    hopTo(target, 60, 0.58,
+      { from:0.8, to:1.0, cue:'Press A at the peck!', cueBtn:'A' },
+      function(tm){
+        var dmg = tm && tm.success ? 4 : 2;
+        damageEnemy(target, dmg, tm && tm.success ? 'Right in the crease!' : 'A glancing peck.');
+        hopHome(0.5, nextActor);
+      });
+  }
+  else if(act==='gust'){
+    G.fp -= 3; updateHUD();
+    battleLog('Tuck beats her wings into a paper storm! Press A as it hits!');
+    queueStep(0.8, function(k){
+      a.oy = -Math.sin(k*Math.PI) * 46;
+      a.rot = Math.sin(k*22) * 0.14;
+      if(k > 0.45 && Math.random() < 0.8)
+        burst(rand(560,860), rand(battleFloorY()-130,battleFloorY()-8), 2, PAPER_BITS, 60, 30);
+    }, function(tm){
+      a.oy = 0; a.rot = 0;
+      var dmg = tm && tm.success ? 4 : 2;
+      B.enemies.filter(function(e){return !e.dead;}).forEach(function(e){ damageEnemy(e, dmg, null); });
+      battleLog(tm && tm.success ? 'The gust tears through everyone!' : 'A gentle breeze. Mostly.');
+      queueStep(0.55, null, nextActor);
+    }, { from:0.62, to:0.92, cue:'Press A as the gust hits!', cueBtn:'A' });
+  }
+  else if(act==='defend'){
+    a.defend = true;
+    battleLog(a.name + ' folds into a guard. Next hit halved.');
+    queueStep(0.55, function(k){ a.squash = Math.sin(k*Math.PI)*0.7; },
+      function(){ a.squash = 0; nextActor(); });
+  }
+  else if(act==='run'){
+    if(Math.random() < 0.75){
+      battleLog('You fold yourselves into paper planes and leave. Elegantly.');
+      queueStep(0.9, function(k){
+        B.actors.forEach(function(ac,i){ ac.ox = -k*k*420; ac.oy = -k*160; ac.rot = -k*0.5; });
+      }, function(){ endBattle('fled'); });
+    } else {
+      battleLog('No escape! The pages are watching.');
+      queueStep(0.7, null, nextActor);
+    }
+  }
+}
+function useItem(kind){
+  B.phase = 'anim';
+  var ai = B.actorIdx, a = B.actors[ai];
+  if(kind==='shroom'){
+    G.items.shroom--;
+    var hurt = G.party[0].hp <= G.party[1].hp ? 0 : 1;
+    if(G.party[hurt].hp <= 0) hurt = 1 - hurt;
+    G.party[hurt].hp = Math.min(G.party[hurt].max, G.party[hurt].hp + 8);
+    battleLog(a.name + ' shares a Paper Mushroom. ' + G.party[hurt].name + ' recovers 8 HP!');
+    var p = actorPos(hurt);
+    burst(p.x, p.y-80, 18, ['#57b24a','#ffe9a8','#fff'], 90, 180);
+    floater(p.x, p.y-130, '+8', '#57b24a', true);
+  } else {
+    G.items.syrup--;
+    G.fp = Math.min(G.fpMax, G.fp + 6);
+    battleLog(a.name + ' drinks Star Syrup. +6 FP!');
+    floater(300, 300, '+6 FP', '#3d9be9', true);
+  }
+  updateHUD(); renderNameplates();
+  queueStep(0.8, null, nextActor);
+}
+/* ---- enemy turn ---- */
+function beginEnemyTurn(){
+  if(checkBattleEnd()) return;
+  B.phase = 'anim'; B.enemyIdx = 0;
+  battleLog('Enemy turn — A to guard, B (later!) to superguard.');
+  queueStep(0.55, null, function(){ enemyAct(); });
+}
+function enemyAct(){
+  if(checkBattleEnd()) return;
+  var alive = B.enemies.filter(function(e){ return !e.dead; });
+  if(B.enemyIdx >= alive.length){
+    B.round++; B.actorIdx = 0;
+    B.actors.forEach(function(a){ a.defend = false; });
+    beginActorTurn();
+    return;
+  }
+  var e = alive[B.enemyIdx++];
+  var targets = [0,1].filter(function(i){ return G.party[i].hp > 0; });
+  if(!targets.length){ checkBattleEnd(); return; }
+  var ti = targets[irand(0, targets.length-1)];
+  var ep = enemyPos(e), tp = actorPos(ti);
+  var isSlam = e.type==='boss' && B.round % 3 === 0;
+  var dmg = e.atk + (isSlam ? 2 : 0);
+  battleLog(e.name + (isSlam ? ' does a FOLD SLAM!' : ' lunges at ' + G.party[ti].name + '!'));
+  queueStep(0.42, function(k){ e.ox = Math.sin(k*Math.PI)*16; e.squash = k*0.6; }, function(){
+    e.squash = 0;
+    queueFront(0.5, function(k){
+      var kk = k*k;
+      e.ox = lerp(0, tp.x - ep.x + 62, kk);
+      e.oy = -Math.sin(k*Math.PI) * 56;
+      e.rot = -kk * 0.22;
+    }, function(tm){
+      var guarded = (tm && tm.success) ? tm.btn : null;
+      if(guarded==='B'){
+        battleLog('SUPERGUARD! No damage — and a counter!');
+        damageParty(ti, dmg, 'B');
+        damageEnemy(e, 1 + e.def, null);
+      } else if(guarded==='A'){
+        battleLog('Guarded! Damage reduced.');
+        damageParty(ti, dmg, 'A');
+      } else {
+        damageParty(ti, dmg, null);
+      }
+      var sx = e.ox;
+      queueFront(0.45, function(k){
+        e.ox = lerp(sx, 0, k); e.oy = -Math.sin(k*Math.PI)*40; e.rot = lerp(-0.22,0,k);
+      }, function(){ e.ox = 0; e.oy = 0; e.rot = 0; enemyAct(); });
+    }, { guard:true, from:0.72, superFrom:0.9, cue:'A guard · B superguard!', cueBtn:'A' });
+  });
+}
+function checkBattleEnd(){
+  if(!B) return true;
+  if(B.enemies.every(function(e){ return e.dead; })){
+    if(B.phase !== 'over'){
+      B.phase = 'over';
+      var xp = 0, coins = 0;
+      B.enemies.forEach(function(e){ xp += e.xp; coins += e.coins; });
+      G.xp += xp; G.coins += coins;
+      var leveled = false;
+      while(G.xp >= G.level * 30){
+        G.xp -= G.level * 30; G.level++; leveled = true;
+        G.party[0].max += 4; G.party[0].hp = G.party[0].max;
+        G.party[1].max += 3; G.party[1].hp = G.party[1].max;
+        G.fpMax += 2; G.fp = G.fpMax;
+      }
+      battleLog('Victory! +' + xp + ' XP, +' + coins + ' coins.' + (leveled ? ' LEVEL UP! Fully restored!' : ''));
+      updateHUD(); renderNameplates();
+      B.queue = []; B.step = null;
+      queueStep(1.6, function(k){
+        B.actors.forEach(function(a,i){ a.oy = -Math.abs(Math.sin(k*Math.PI*2 + i)) * 34; });
+      }, function(){ endBattle('won'); });
+    }
+    return true;
+  }
+  if(G.party.every(function(p){ return p.hp <= 0; })){
+    if(B.phase !== 'over'){
+      B.phase = 'over';
+      battleLog('Folded flat…');
+      B.queue = []; B.step = null;
+      queueStep(1.5, null, function(){ endBattle('lost'); });
+    }
+    return true;
+  }
+  return false;
+}
+function endBattle(result){
+  var wasBoss = B.boss, over = B.over;
+  B = null; G.battle = null;
+  hideBattleUI();
+  G.actorsReset = true;
+  if(result === 'won'){
+    over.alive = false;
+    G.mode = 'explore';
+    G.battleCooldown = 1.2;
+    if(wasBoss && !G.bossDone){
+      G.bossDone = true;
+      say([
+        ['Lord Crease','Flat… was supposed to be… peaceful…','#333'],
+        ['Pell','Flat is just folded all the way. You forgot to leave room for the hills.','#c22f3d'],
+        ['','Above the Vale, the half-turned page of the sky settles — not flat, not torn. Creased, like everything that has ever been loved and carried in a pocket.','#4361ee'],
+        ['Tuck','…oh.','#2a9d8f']
+      ], function(){
+        $('endTitle').textContent = 'The Vale unfolds.';
+        $('endText').textContent = 'Demo complete — Lord Crease is crumpled, the hills keep their creases, and you are level ' + G.level + ' with ' + G.coins + ' coins. Keep exploring, or play it again.';
+        $('end').classList.remove('hidden');
+        G.mode = 'end';
+      });
+    } else toast('Victory! The meadow breathes again.', 2.2);
+  } else if(result === 'fled'){
+    G.mode = 'explore';
+    G.battleCooldown = 2.2;
+    G.hero.x = clamp(G.hero.x - G.hero.face*90, 60, WORLD_W-60);
+  } else {
+    G.mode = 'end';
+    $('endTitle').textContent = 'Folded flat.';
+    $('endText').textContent = 'The Vale creases you gently and puts you back at the fountain. Guard with A, superguard with B, hammer the spiky ones — and press A the instant you land.';
+    $('againBtn').textContent = '↺  Back to the fountain';
+    $('end').classList.remove('hidden');
+    G.lostRespawn = true;
+  }
+  updateHUD();
+}
+$('againBtn').addEventListener('click', function(){
+  if(G.lostRespawn){
+    G.lostRespawn = false;
+    G.party.forEach(function(p){ p.hp = p.max; });
+    G.fp = G.fpMax;
+    G.hero.x = 360; G.hero.depth = 46; G.hero.folded = false;
+    G.cam = 0; G.mode = 'explore'; G.battleCooldown = 2;
+    $('end').classList.add('hidden');
+    $('againBtn').textContent = '↺  Play again';
+    updateHUD();
+  } else {
+    newGame();
+    G.mode = 'explore';
+    $('title').classList.add('hidden');
+    toast('East, courier. The meadow road is waiting.', 3);
+  }
+});
+$('startBtn').addEventListener('click', startGame);
+function startGame(){
+  if(G.mode !== 'title') return;
+  G.mode = 'explore';
+  $('title').classList.add('hidden');
+  toast('Drag the joystick to move — any direction. Talk with A. Jump with B.', 3.4);
+}
+
+/* ============================================================
+   DRAWING — flat paper cutouts, white keyline, 2.5D stage
+   ============================================================ */
+function ink(){ ctx.strokeStyle = '#2b2118'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; }
+function poly(pts, fill, stroke){
+  ctx.beginPath();
+  pts.forEach(function(p,i){ if(i===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]); });
+  ctx.closePath();
+  if(fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if(stroke !== false){ ink(); ctx.stroke(); }
+}
+function circ(x,y,r,fill){ ctx.beginPath(); ctx.arc(x,y,r,0,6.3); ctx.fillStyle = fill; ctx.fill(); ink(); ctx.stroke(); }
+function ellipse(x,y,rx,ry,fill){ ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,6.3); ctx.fillStyle = fill; ctx.fill(); }
+function shadow(x,y,w,alpha){ ellipse(x,y,w,w*0.22,'rgba(43,33,24,'+(alpha||0.22)+')'); }
+function tornHill(x, baseY, w, h, color, seed){
+  ctx.beginPath(); ctx.moveTo(x, baseY);
+  var n = 7;
+  for(var i=0;i<=n;i++){
+    var px = x + w*i/n;
+    var py = baseY - h*Math.sin(Math.PI*i/n) - Math.sin(seed+i*2.7)*7;
+    ctx.lineTo(px, py);
+  }
+  ctx.lineTo(x+w, baseY); ctx.closePath();
+  ctx.fillStyle = color; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,250,235,.85)'; ctx.lineWidth = 3; ctx.stroke();
+}
+function drawPell(x, y, s, flip, opts){
+  opts = opts || {};
+  var walk = opts.walk || 0, squash = opts.squash || 0, folded = opts.folded;
+  var bob = opts.moving ? Math.abs(Math.sin(walk))*4 : Math.sin(G.t*2.4)*1.6;
+  ctx.save();
+  ctx.translate(x, y - bob*s);
+  ctx.scale(s * flip * (folded?0.34:1) * (1+squash*0.22), s * (1-squash*0.3));
+  if(opts.rot) ctx.rotate(opts.rot);
+  var legSwing = opts.moving ? Math.sin(walk)*13 : 0;
+  /* scarf tail */
+  var flut = Math.sin(G.t*7)*4;
+  poly([[-6,-74],[-34,-64+flut],[-30,-50+flut],[-4,-58]], '#e63946');
+  /* legs + shoes */
+  poly([[-9,-34],[0,-34],[legSwing*0.7,-6],[legSwing*0.7-9,-6]], '#4361ee');
+  poly([[2,-34],[11,-34],[-legSwing*0.7+9,-6],[-legSwing*0.7,-6]], '#3550c8');
+  ellipse(legSwing*0.7-4,-4,10,5,'#7a4a21'); ink(); ctx.stroke();
+  ellipse(-legSwing*0.7+5,-4,10,5,'#7a4a21'); ink(); ctx.stroke();
+  /* tunic */
+  poly([[-16,-76],[16,-76],[19,-32],[-19,-32]], '#fff3d6');
+  poly([[-16,-76],[16,-76],[17,-62],[-17,-62]], '#2a9d8f');
+  /* satchel */
+  poly([[10,-58],[26,-52],[24,-34],[9,-40]], '#e07a2f');
+  /* arms */
+  var armSwing = opts.moving ? Math.sin(walk)*9 : Math.sin(G.t*2.4)*2;
+  var hammer = opts.hammer || 0;
+  ctx.save(); ctx.translate(-15,-70); ctx.rotate((armSwing-4)*0.03);
+  poly([[-5,0],[5,0],[7,26],[-3,26]], '#fff3d6'); circ(2,29,6,'#f6c79b'); ctx.restore();
+  ctx.save(); ctx.translate(15,-70);
+  ctx.rotate(hammer ? -2.1 + hammer*2.6 : (-armSwing-4)*0.03);
+  poly([[-5,0],[5,0],[3,26],[-7,26]], '#fff3d6'); circ(-2,29,6,'#f6c79b');
+  if(hammer || opts.showHammer){
+    ctx.save(); ctx.translate(-2,29); ctx.rotate(0.5);
+    poly([[-3,0],[3,0],[3,-34],[-3,-34]], '#a06a35');
+    poly([[-13,-52],[13,-52],[13,-32],[-13,-32]], '#8d99ae');
+    ctx.restore();
+  }
+  ctx.restore();
+  /* head */
+  circ(0,-94,21,'#f6c79b');
+  /* folded cap */
+  poly([[-22,-102],[0,-126],[24,-104],[10,-98],[-12,-98]], '#2a9d8f');
+  poly([[8,-104],[34,-98],[10,-92]], '#238276');
+  /* face */
+  circ(8,-94,2.6,'#2b2118'); circ(-4,-94,2.6,'#2b2118');
+  ctx.beginPath(); ctx.arc(2,-86,6,0.15*Math.PI,0.8*Math.PI); ink(); ctx.lineWidth=2.4; ctx.stroke();
+  ellipse(15,-87,4.5,3,'rgba(230,57,70,.45)');
+  if(opts.flash){ ctx.globalAlpha = 0.55; circ(0,-66,44,'#ffffff'); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
+function drawTuck(x, y, s, flip, opts){
+  opts = opts || {};
+  var flap = Math.sin(opts.flap || G.t*9);
+  ctx.save(); ctx.translate(x,y); ctx.scale(s*flip, s);
+  if(opts.rot) ctx.rotate(opts.rot);
+  /* origami body */
+  poly([[-22,2],[14,-12],[26,4],[4,16],[-14,12]], '#fdfdf8');
+  poly([[14,-12],[26,4],[4,16]], '#dfe9f2');
+  /* wing */
+  poly([[-4,-6],[-26,-30-flap*14],[8,-16]], '#bfe3f2');
+  /* tail */
+  poly([[-20,2],[-40,-8-flap*5],[-34,10]], '#8fd3e8');
+  /* head + beak */
+  poly([[16,-12],[30,-22],[32,-6]], '#fdfdf8');
+  poly([[30,-16],[46,-11],[30,-7]], '#f4a261');
+  circ(26,-14,2.6,'#2b2118');
+  ellipse(30,-9,3.6,2.4,'rgba(230,57,70,.4)');
+  if(opts.flash){ ctx.globalAlpha=0.55; circ(0,-4,34,'#ffffff'); ctx.globalAlpha=1; }
+  ctx.restore();
+}
+function drawEnemyShape(type, x, y, s, flip, opts){
+  opts = opts || {};
+  var squash = opts.squash || 0;
+  ctx.save(); ctx.translate(x,y);
+  ctx.scale(s*flip*(1+squash*0.2), s*(1-squash*0.26));
+  if(opts.rot) ctx.rotate(opts.rot);
+  var bob = Math.sin(G.t*3.4 + (opts.ph||0))*2.5;
+  ctx.translate(0, bob*0.4);
+  if(type==='crumpling'){
+    var pts = [];
+    for(var i=0;i<11;i++){
+      var ang = i/11*6.283, r = 30 + Math.sin(i*3.7)*7;
+      pts.push([Math.cos(ang)*r, -34 + Math.sin(ang)*r*0.92]);
+    }
+    poly(pts, '#e9e2d0');
+    ctx.strokeStyle = 'rgba(43,33,24,.35)'; ctx.lineWidth = 2;
+    [[-18,-52,6,-30],[14,-58,-4,-26],[-24,-28,16,-20]].forEach(function(l){
+      ctx.beginPath(); ctx.moveTo(l[0],l[1]); ctx.lineTo(l[2],l[3]); ctx.stroke();
+    });
+    circ(-9,-40,3,'#2b2118'); circ(10,-40,3,'#2b2118');
+    ctx.beginPath(); ctx.arc(0,-28,7,1.15*Math.PI,1.85*Math.PI); ink(); ctx.lineWidth=2.6; ctx.stroke();
+    poly([[-16,-4],[-6,-4],[-8,4],[-18,4]], '#8d99ae');
+    poly([[8,-4],[18,-4],[20,4],[10,4]], '#8d99ae');
+  } else if(type==='staple'){
+    /* spiky shell */
+    for(var j=0;j<7;j++){
+      var a = Math.PI*(0.08 + j*0.14);
+      var bx = Math.cos(a)*34, by = -26 - Math.sin(a)*26;
+      poly([[bx-8,by+8],[bx+Math.cos(a)*20,by-Math.sin(a)*20-8],[bx+8,by+8]], '#c8cfd8');
+    }
+    ctx.beginPath(); ctx.ellipse(0,-26,38,28,0,Math.PI,0); ctx.closePath();
+    ctx.fillStyle = '#5b7a99'; ctx.fill(); ink(); ctx.stroke();
+    poly([[-38,-26],[38,-26],[34,-6],[-34,-6]], '#f2e3c6');
+    circ(-24,-20,3.2,'#2b2118');
+    ctx.beginPath(); ctx.moveTo(-32,-11); ctx.lineTo(-18,-13); ink(); ctx.lineWidth=2.6; ctx.stroke();
+    poly([[-26,-6],[-14,-6],[-16,4],[-28,4]], '#4361ee');
+    poly([[14,-6],[26,-6],[28,4],[16,4]], '#4361ee');
+  } else if(type==='inklet'){
+    ctx.beginPath();
+    ctx.moveTo(0,-72);
+    ctx.bezierCurveTo(24,-44,30,-30,30,-18);
+    ctx.bezierCurveTo(30,0,16,4,0,4);
+    ctx.bezierCurveTo(-16,4,-30,0,-30,-18);
+    ctx.bezierCurveTo(-30,-30,-24,-44,0,-72);
+    ctx.fillStyle = '#23233d'; ctx.fill(); ink(); ctx.stroke();
+    ellipse(-11,-34,7,12,'rgba(143,211,232,.5)');
+    circ(-9,-26,4.4,'#fff'); circ(11,-26,4.4,'#fff');
+    circ(-8,-25,2.2,'#23233d'); circ(12,-25,2.2,'#23233d');
+    ctx.beginPath(); ctx.arc(1,-14,6,0.1*Math.PI,0.9*Math.PI);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.stroke();
+  } else if(type==='boss'){
+    var ph2 = opts.phase2;
+    /* unfolded wings */
+    var wf = Math.sin(G.t*2.2)*8;
+    poly([[-24,-96],[-104,-150-wf],[-88,-58],[-30,-52]], ph2 ? '#7b2d8b' : '#5b4a8a');
+    poly([[24,-96],[104,-150-wf],[88,-58],[30,-52]], ph2 ? '#7b2d8b' : '#5b4a8a');
+    /* robe: a folded sheet */
+    poly([[-34,-118],[34,-118],[52,0],[-52,0]], '#3d348b');
+    poly([[0,-118],[34,-118],[52,0],[0,0]], '#2e2766');
+    poly([[-34,-118],[0,-96],[34,-118],[20,-132],[-20,-132]], '#f7c8c8');
+    /* arms */
+    poly([[-34,-104],[-66,-66],[-54,-56],[-26,-88]], '#3d348b');
+    poly([[34,-104],[66,-66],[54,-56],[26,-88]], '#3d348b');
+    circ(-60,-60,9,'#f6c79b'); circ(60,-60,9,'#f6c79b');
+    /* head + crown of creases */
+    circ(0,-142,26,'#f6c79b');
+    poly([[-26,-158],[-14,-188],[-2,-162],[10,-192],[24,-158],[12,-150],[-14,-150]], '#ffb703');
+    circ(-9,-142,3.2,'#2b2118'); circ(10,-142,3.2,'#2b2118');
+    ctx.beginPath(); ctx.moveTo(-16,-154); ctx.lineTo(-3,-149);
+    ctx.moveTo(17,-154); ctx.lineTo(4,-149); ink(); ctx.lineWidth=3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0,-122,8,1.15*Math.PI,1.85*Math.PI); ink(); ctx.lineWidth=2.8; ctx.stroke();
+  }
+  if(opts.flash){ ctx.globalAlpha=0.6; circ(0,-40,type==='boss'?86:44,'#ffffff'); ctx.globalAlpha=1; }
+  ctx.restore();
+}
+function drawNPC(n, sx){
+  var y = groundY(n.depth), s = depthScale(n.depth);
+  shadow(sx, y+4, 26*s);
+  var bob = Math.sin(G.t*2 + n.x)*2;
+  ctx.save(); ctx.translate(sx, y+bob); ctx.scale(s*n.face, s);
+  if(n.kind==='elder'){
+    poly([[-18,-78],[18,-78],[26,0],[-26,0]], '#4361ee');
+    poly([[0,-78],[18,-78],[26,0],[0,0]], '#3550c8');
+    circ(0,-96,20,'#f6c79b');
+    poly([[-16,-88],[16,-88],[8,-52],[-8,-52]], '#fdfdf8'); /* beard */
+    poly([[-24,-106],[24,-106],[8,-138],[-10,-138]], '#2a9d8f');
+    circ(7,-98,2.6,'#2b2118'); circ(-6,-98,2.6,'#2b2118');
+    ctx.strokeStyle='#a06a35'; ctx.lineWidth=5; ctx.beginPath();
+    ctx.moveTo(28,-96); ctx.lineTo(32,0); ctx.stroke();
+    poly([[28,-112],[44,-100],[28,-90]], '#ffe9a8');
+  } else if(n.kind==='mouse'){
+    ellipse(0,-24,30,24,'#c8b8a8'); ink(); ctx.stroke();
+    circ(-16,-52,13,'#c8b8a8'); circ(14,-54,13,'#c8b8a8');
+    circ(-16,-52,7,'#f7c8c8'); circ(14,-54,7,'#f7c8c8');
+    circ(0,-38,19,'#e6d9c8');
+    circ(7,-40,2.6,'#2b2118'); circ(-6,-40,2.6,'#2b2118');
+    circ(1,-32,3.4,'#e63946');
+    poly([[-14,-24],[16,-24],[12,-2],[-10,-2]], '#e07a2f');
+    poly([[12,-18],[30,-12],[28,4],[12,-2]], '#fff3d6'); /* mail satchel */
+    ctx.strokeStyle='#c8b8a8'; ctx.lineWidth=4; ctx.beginPath();
+    ctx.moveTo(-28,-14); ctx.quadraticCurveTo(-52,-8,-56,-30); ctx.stroke();
+  } else {
+    poly([[-16,-80],[16,-80],[22,0],[-22,0]], '#7b2d8b');
+    circ(0,-98,19,'#8a5a3b');
+    poly([[-26,-108],[26,-108],[14,-122],[-14,-122]], '#ffb703');
+    circ(7,-100,2.6,'#2b2118'); circ(-6,-100,2.6,'#2b2118');
+    poly([[14,-66],[38,-58],[36,-34],[14,-42]], '#fff3d6'); /* map */
+    ctx.strokeStyle='rgba(43,33,24,.5)'; ctx.lineWidth=2; ctx.beginPath();
+    ctx.moveTo(18,-58); ctx.lineTo(34,-48); ctx.moveTo(18,-44); ctx.lineTo(32,-38); ctx.stroke();
+  }
+  ctx.restore();
+  /* name tag */
+  ctx.font = '700 14px Gaegu, cursive'; ctx.textAlign = 'center';
+  var w = ctx.measureText(n.name).width + 18;
+  ctx.fillStyle = 'rgba(255,250,235,.92)';
+  ctx.beginPath(); ctx.roundRect(sx-w/2, y-158*s, w, 22, 11); ctx.fill();
+  ink(); ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.fillStyle = '#2b2118'; ctx.fillText(n.name, sx, y-158*s+16);
+}
+function drawHouse(sx, baseY, s, wall, roof){
+  ctx.save(); ctx.translate(sx, baseY); ctx.scale(s,s);
+  poly([[-70,0],[-70,-92],[70,-92],[70,0]], wall);
+  poly([[-86,-88],[0,-142],[86,-88],[62,-80],[-62,-80]], roof);
+  poly([[-16,0],[-16,-52],[16,-52],[16,0]], '#7a4a21');
+  circ(9,-26,3,'#ffb703');
+  poly([[-56,-70],[-28,-70],[-28,-44],[-56,-44]], '#bfe3f2');
+  poly([[28,-70],[56,-70],[56,-44],[28,-44]], '#bfe3f2');
+  ctx.strokeStyle='rgba(43,33,24,.55)'; ctx.lineWidth=2.4;
+  ctx.beginPath(); ctx.moveTo(-42,-70); ctx.lineTo(-42,-44); ctx.moveTo(42,-70); ctx.lineTo(42,-44); ctx.stroke();
+  poly([[34,-128],[52,-128],[52,-96],[34,-96]], '#b08968');
+  ctx.restore();
+}
+function drawTree(sx, baseY, s, c1, c2){
+  ctx.save(); ctx.translate(sx, baseY); ctx.scale(s,s);
+  poly([[-7,0],[-4,-56],[5,-56],[8,0]], '#7a4a21');
+  circ(-24,-72,30,c1); circ(24,-76,32,c1); circ(0,-104,36,c2);
+  circ(-12,-92,4,'#e63946'); circ(18,-66,4,'#e63946'); circ(2,-118,4,'#ffb703');
+  ctx.restore();
+}
+function drawOverworld(){
+  var cam = G.cam, h = G.hero;
+  var dusk = clamp((h.x - GATE_X + 500) / 900, 0, 1);
+  /* sky */
+  var sky = ctx.createLinearGradient(0,0,0,H);
+  function mixc(a,b,k){
+    function p(c){ return [parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)]; }
+    var A=p(a),Bb=p(b);
+    return 'rgb('+A.map(function(v,i){return Math.round(lerp(v,Bb[i],k));}).join(',')+')';
+  }
+  sky.addColorStop(0, mixc('#7ec8e8','#3d348b',dusk));
+  sky.addColorStop(0.62, mixc('#cdeffb','#e07a9b',dusk));
+  sky.addColorStop(1, mixc('#fff3d6','#f7c8c8',dusk));
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
+  /* sun / paper moon */
+  var sunX = 790 - cam*0.04, sunY = lerp(88, 150, dusk);
+  ctx.save(); ctx.translate(sunX, sunY);
+  if(dusk < 0.6){
+    ctx.rotate(G.t*0.05);
+    for(var i=0;i<8;i++){ ctx.rotate(Math.PI/4); poly([[0,-14],[58,-6],[58,6]], 'rgba(255,183,3,.75)', false); }
+    ctx.rotate(-G.t*0.05);
+    circ(0,0,40,'#ffd60a');
+    circ(-12,-6,3.4,'#2b2118'); circ(13,-6,3.4,'#2b2118');
+    ctx.beginPath(); ctx.arc(0,6,13,0.15*Math.PI,0.85*Math.PI); ink(); ctx.lineWidth=3; ctx.stroke();
+  } else {
+    circ(0,0,62,'#fff6df');
+    circ(-20,-14,11,'#eadfc6'); circ(18,16,14,'#eadfc6'); circ(26,-26,8,'#eadfc6');
+    ctx.beginPath(); ctx.arc(0,0,62,0,6.3); ctx.strokeStyle='rgba(255,246,223,.5)';
+    ctx.lineWidth=10; ctx.stroke();
+  }
+  ctx.restore();
+  /* clouds: flat paper */
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  for(var ci=0; ci<7; ci++){
+    var cx = ((ci*430 + G.t*7 - cam*0.18) % 1250 + 1250) % 1250 - 140;
+    var cy = 52 + (ci%3)*44;
+    ellipse(cx,cy,52,17,'rgba(255,255,255,.92)');
+    ellipse(cx-30,cy+6,34,13,'rgba(255,255,255,.92)');
+    ellipse(cx+34,cy+6,36,13,'rgba(255,255,255,.92)');
+  }
+  /* far torn mountains + hills (parallax) */
+  var off1 = -(cam*0.32 % 720);
+  for(var m=-1;m<3;m++) tornHill(off1 + m*720 - 80, 420, 760, 215, mixc('#8fb8d8','#4a3f7d',dusk), m*3+1);
+  var off2 = -(cam*0.55 % 620);
+  for(var hh=-1;hh<3;hh++) tornHill(off2 + hh*620 - 60, 448, 660, 128, mixc('#7fbf6a','#5b5f97',dusk), hh*5+2);
+  /* ground */
+  var grd = ctx.createLinearGradient(0,400,0,H);
+  grd.addColorStop(0, mixc('#8fd07a','#6a6aa8',dusk));
+  grd.addColorStop(1, mixc('#5da24e','#4a4a7d',dusk));
+  ctx.fillStyle = grd; ctx.fillRect(0,404,W,H-404);
+  ctx.fillStyle = 'rgba(255,250,235,.9)'; ctx.fillRect(0,402,W,4);
+  /* path */
+  ctx.fillStyle = mixc('#ecd9ae','#c9b8d8',dusk);
+  ctx.beginPath();
+  ctx.moveTo(0,470); ctx.lineTo(W,458); ctx.lineTo(W,522); ctx.lineTo(0,534); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(43,33,24,.14)';
+  for(var px=0; px<26; px++){
+    var pxx = ((px*173 - cam) % 1150 + 1150) % 1150 - 90;
+    ellipse(pxx, 486 + (px%3)*15, 17, 5, 'rgba(43,33,24,.13)');
+  }
+  /* scenery props in world space */
+  function sx(wx){ return wx - cam; }
+  var props = [];
+  function prop(x, depth, fn){ props.push({ x:x, depth:depth, fn:fn }); }
+  prop(150, 6, function(x){ drawHouse(x, 430, 1.05, '#fff3d6', '#e63946'); });
+  prop(640, 2, function(x){ drawHouse(x, 426, 0.92, '#ffe9a8', '#2a9d8f'); });
+  prop(880, 4, function(x){ drawTree(x, 432, 1.1, '#4e9a51', '#67b56b'); });
+  prop(1120, 0, function(x){ drawTree(x, 424, 0.95, '#4e9a51', '#7fbf6a'); });
+  prop(1460, 2, function(x){ drawTree(x, 428, 1.2, '#3f8a57', '#67b56b'); });
+  prop(1760, 0, function(x){ drawHouse(x, 424, 0.85, '#f7c8c8', '#7b2d8b'); });
+  prop(2000, 2, function(x){ drawTree(x, 428, 1.05, '#4e9a51', '#7fbf6a'); });
+  prop(2560, 0, function(x){ drawTree(x, 424, 1.15, '#5b5f97', '#7b7fc0'); });
+  prop(2980, 2, function(x){ drawTree(x, 428, 1.25, '#4a4a7d', '#6a6aa8'); });
+  prop(3420, 0, function(x){
+    /* crease tower silhouette */
+    poly([[x-90,428],[x-40,190],[x,120],[x+44,190],[x+92,428]], 'rgba(43,33,80,.85)', false);
+    poly([[x-16,250],[x+16,250],[x+10,300],[x-10,300]], '#ffd60a', false);
+  });
+  /* fountain */
+  prop(330, 14, function(x){
+    var y = groundY(14);
+    ellipse(x,y,64,15,'#bfe3f2'); ink(); ctx.stroke();
+    poly([[x-10,y-4],[x+10,y-4],[x+6,y-52],[x-6,y-52]], '#c8cfd8');
+    circ(x,y-62,13,'#8fd3e8');
+    ctx.strokeStyle='rgba(143,211,232,.9)'; ctx.lineWidth=4;
+    for(var f=-1;f<=1;f++){
+      ctx.beginPath(); ctx.moveTo(x,y-70);
+      ctx.quadraticCurveTo(x+f*34, y-92+Math.sin(G.t*6+f)*4, x+f*48, y-8); ctx.stroke();
+    }
+  });
+  /* signs */
+  [[1010,20],[2160,20]].forEach(function(sg){
+    prop(sg[0], sg[1], function(x){
+      var y = groundY(sg[1]);
+      poly([[x-4,y],[x+4,y],[x+4,y-46],[x-4,y-46]], '#7a4a21');
+      poly([[x-40,y-78],[x+40,y-78],[x+34,y-44],[x-34,y-44]], '#e8c98a');
+      ctx.fillStyle='#2b2118'; ctx.font='700 17px Gaegu, cursive'; ctx.textAlign='center';
+      ctx.fillText('!', x, y-54);
+    });
+  });
+  /* the Slit Gate */
+  prop(GATE_X, 50, function(x){
+    ctx.save();
+    poly([[x-58,540],[x-58,150],[x-7,150],[x-7,540]], '#8d99ae');
+    poly([[x+7,540],[x+7,150],[x+58,150],[x+58,540]], '#7c8a9e');
+    poly([[x-74,158],[x+74,158],[x+58,112],[x-58,112]], '#5b7a99');
+    ctx.fillStyle = '#fff6df'; ctx.font = '700 19px Gaegu, cursive'; ctx.textAlign = 'center';
+    ctx.fillText('SLIT GATE', x, 142);
+    /* glowing slit */
+    var glow = 0.55 + Math.sin(G.t*3)*0.25;
+    ctx.fillStyle = 'rgba(255,214,10,'+glow+')';
+    ctx.fillRect(x-6, 168, 12, 372);
+    ctx.restore();
+  });
+  /* flowers + grass tufts */
+  for(var gi=0; gi<40; gi++){
+    var gx = ((gi*211 - cam) % 1250 + 1250) % 1250 - 120;
+    var gy = 446 + (gi*37 % 82);
+    ctx.strokeStyle = dusk > 0.5 ? 'rgba(180,180,230,.8)' : 'rgba(46,110,52,.85)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(gx,gy); ctx.lineTo(gx-4,gy-11);
+    ctx.moveTo(gx+4,gy); ctx.lineTo(gx+5,gy-13);
+    ctx.moveTo(gx+8,gy); ctx.lineTo(gx+13,gy-10);
+    ctx.stroke();
+    if(gi % 4 === 0) circ(gx+4, gy-15, 3.6, ['#e63946','#ffb703','#f7c8c8','#ffffff'][gi%4]);
+  }
+  /* drifting pages beyond the gate */
+  if(dusk > 0.25){
+    for(var pi=0; pi<16; pi++){
+      var pxx2 = ((pi*263 + G.t*22 - cam*0.7) % 1150 + 1150) % 1150 - 90;
+      var pyy = 120 + (pi*53 % 260) + Math.sin(G.t*1.4+pi)*14;
+      ctx.save(); ctx.translate(pxx2,pyy); ctx.rotate(Math.sin(G.t+pi)*0.7);
+      ctx.globalAlpha = 0.75*dusk;
+      poly([[-13,-17],[13,-17],[13,17],[-13,17]], '#fff6df');
+      ctx.strokeStyle='rgba(43,33,24,.4)'; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.moveTo(-8,-8); ctx.lineTo(8,-8); ctx.moveTo(-8,0); ctx.lineTo(8,0); ctx.moveTo(-8,8); ctx.lineTo(4,8); ctx.stroke();
+      ctx.restore(); ctx.globalAlpha = 1;
+    }
+  }
+  /* collectible coins */
+  G.coinsField.forEach(function(c){
+    if(c.got) return;
+    var x = sx(c.x); if(x < -40 || x > W+40) return;
+    var y = groundY(c.depth) - c.z + Math.sin(G.t*3+c.ph)*5;
+    var sq = Math.abs(Math.cos(G.t*3.4+c.ph));
+    ctx.save(); ctx.translate(x,y); ctx.scale(0.3+sq*0.7,1);
+    circ(0,0,11,'#ffb703'); circ(0,0,6.5,'#ffd60a');
+    ctx.restore();
+  });
+  /* depth-sorted actors */
+  var drawList = [];
+  props.forEach(function(p){ drawList.push({ depth:p.depth, fn:function(){ var x=sx(p.x); if(x>-240&&x<W+240) p.fn(x); } }); });
+  G.chests.forEach(function(c){
+    drawList.push({ depth:c.depth, fn:function(){
+      var x = sx(c.x), y = groundY(c.depth), s = depthScale(c.depth);
+      shadow(x, y+4, 34*s);
+      ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
+      var dark = c.kind==='curse';
+      poly([[-34,-34],[34,-34],[34,0],[-34,0]], dark ? '#33304d' : '#a06a35');
+      if(c.opened){
+        ctx.save(); ctx.translate(-34,-34); ctx.rotate(-1.9);
+        poly([[0,0],[68,0],[62,-22],[6,-22]], dark ? '#454268' : '#b57e42'); ctx.restore();
+      } else {
+        poly([[-36,-34],[36,-34],[30,-56],[-30,-56]], dark ? '#454268' : '#b57e42');
+        poly([[-7,-40],[7,-40],[7,-22],[-7,-22]], '#ffb703');
+        if(dark){
+          ctx.fillStyle='rgba(167,110,255,'+(0.5+Math.sin(G.t*4)*0.3)+')';
+          ctx.beginPath(); ctx.arc(0,-44,26,0,6.3); ctx.fill();
+          ctx.font='700 20px Gaegu, cursive'; ctx.textAlign='center'; ctx.fillStyle='#e9d8ff';
+          ctx.fillText('?', 0, -62+Math.sin(G.t*3)*4);
+        }
+      }
+      ctx.restore();
+    }});
+  });
+  G.npcs.forEach(function(n){ drawList.push({ depth:n.depth, fn:function(){ var x=sx(n.x); if(x>-120&&x<W+120) drawNPC(n,x); } }); });
+  G.enemies.forEach(function(e){
+    if(!e.alive) return;
+    drawList.push({ depth:e.depth, fn:function(){
+      var x = sx(e.x), y = groundY(e.depth), s = depthScale(e.depth) * (e.boss?1.05:1);
+      if(x < -200 || x > W+200) return;
+      shadow(x, y+4, (e.boss?64:32)*s);
+      var hop = e.boss ? 0 : Math.abs(Math.sin(G.t*4.4+e.t))*10;
+      drawEnemyShape(e.type, x, y-hop, s, e.dir>0?-1:1, { ph:e.t });
+      if(e.boss){
+        ctx.font='700 16px Gaegu, cursive'; ctx.textAlign='center';
+        ctx.fillStyle='rgba(43,33,24,.85)';
+        var w2 = ctx.measureText('LORD CREASE').width+20;
+        ctx.beginPath(); ctx.roundRect(x-w2/2, y-232, w2, 24, 12); ctx.fill();
+        ctx.fillStyle='#ffd60a'; ctx.fillText('LORD CREASE', x, y-215);
+      }
+    }});
+  });
+  drawList.push({ depth:G.partner.depth, fn:function(){
+    var x = sx(G.partner.x), y = groundY(G.partner.depth) - 52 + Math.sin(G.t*3)*5;
+    shadow(x, groundY(G.partner.depth)+4, 20);
+    drawTuck(x, y, depthScale(G.partner.depth)*0.92, h.face, { flap:G.partner.flap });
+  }});
+  drawList.push({ depth:h.depth, fn:function(){
+    var x = sx(h.x), y = groundY(h.depth);
+    shadow(x, y+4, 30*depthScale(h.depth) * clamp(1-h.z/320,0.4,1), 0.24*clamp(1-h.z/300,0.35,1));
+    var hammerK = h.hammerT > 0 ? 1 - h.hammerT/0.34 : 0;
+    drawPell(x, y - h.z, depthScale(h.depth), h.flip, {
+      walk:h.walk, moving:h.moving && h.z===0, squash:h.squash,
+      folded:h.folded, hammer:hammerK, showHammer:h.hammerT>0,
+      flash:h.hurtT>0
+    });
+    if(h.folded){
+      ctx.font='700 14px Gaegu, cursive'; ctx.textAlign='center'; ctx.fillStyle='#7b2d8b';
+      ctx.fillText('folded', x, y - h.z - 140*depthScale(h.depth));
+    }
+  }});
+  drawList.sort(function(a,b){ return a.depth - b.depth; });
+  drawList.forEach(function(d){ d.fn(); });
+}
+function drawBattle(){
+  /* theatre stage, TTYD-style — fighters big on a raised platform,
+     nameplates under their slots, log+keyring dock in the pit below */
+  var floorY = battleFloorY();
+  var zoom = isPortraitStage() ? 1.14 : 1;
+  var bg = ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0, B.boss ? '#2e2766' : '#7ec8e8');
+  bg.addColorStop(0.7, B.boss ? '#7b2d8b' : '#cdeffb');
+  bg.addColorStop(1, B.boss ? '#e07a9b' : '#fff3d6');
+  ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+  tornHill(-60, floorY+64, 700, 170, B.boss ? '#4a3f7d' : '#8fb8d8', 3);
+  tornHill(380, floorY+72, 680, 130, B.boss ? '#5b5f97' : '#7fbf6a', 7);
+  circ(828, 92, B.boss?48:38, B.boss ? '#fff6df' : '#ffd60a');
+  /* platform + theatre pit (the dock sits in the pit on landscape) */
+  ctx.fillStyle = '#c98f4e'; ctx.fillRect(0,floorY,W,H-floorY);
+  ctx.fillStyle = '#e0aa63'; ctx.fillRect(0,floorY,W,10);
+  ctx.fillStyle = 'rgba(43,33,24,.16)'; ctx.fillRect(0,floorY+10,W,5);
+  ctx.strokeStyle = 'rgba(43,33,24,.3)'; ctx.lineWidth = 2.4;
+  for(var i=0;i<12;i++){ ctx.beginPath(); ctx.moveTo(i*86,floorY+14); ctx.lineTo(i*86-26,H); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(0,floorY+72); ctx.lineTo(W,floorY+72); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,floorY+150); ctx.lineTo(W,floorY+150); ctx.stroke();
+  /* curtains */
+  [-1,1].forEach(function(side){
+    ctx.save();
+    if(side>0){ ctx.translate(W,0); ctx.scale(-1,1); }
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(96,0);
+    ctx.bezierCurveTo(60,150,84,320,44,H); ctx.lineTo(0,H); ctx.closePath();
+    ctx.fillStyle = '#a4133c'; ctx.fill();
+    ctx.strokeStyle='rgba(43,33,24,.45)'; ctx.lineWidth=3;
+    for(var f=0;f<4;f++){ ctx.beginPath(); ctx.moveTo(16+f*20,0);
+      ctx.bezierCurveTo(8+f*16,180,26+f*12,360,10+f*10,H); ctx.stroke(); }
+    ctx.restore();
+  });
+  ctx.fillStyle = '#a4133c'; ctx.fillRect(0,0,W,34);
+  ctx.fillStyle = '#ffb703';
+  for(var s2=0;s2<24;s2++){ ctx.beginPath(); ctx.arc(20+s2*40,34,9,0,Math.PI); ctx.fill(); }
+  /* audience silhouettes */
+  ctx.fillStyle = 'rgba(43,33,24,.8)';
+  for(var au=0;au<16;au++){
+    var ax = 30+au*60, ay = H-8+Math.sin(G.t*5+au*1.7)*3;
+    ctx.beginPath(); ctx.arc(ax,ay,17,Math.PI,0); ctx.fill();
+    poly([[ax-13,ay-12],[ax,ay-30],[ax+13,ay-12]], 'rgba(43,33,24,.8)', false);
+  }
+  /* enemies */
+  B.enemies.forEach(function(e){
+    var p = enemyPos(e);
+    if(e.dead){
+      if(e.deadT < 0.8){
+        ctx.save(); ctx.globalAlpha = 1-e.deadT/0.8;
+        ctx.translate(p.x, p.y); ctx.scale(1.3, 0.24);
+        drawEnemyShape(e.type, 0, 0, 1, -1, {});
+        ctx.restore(); ctx.globalAlpha = 1;
+      }
+      return;
+    }
+    shadow(p.x+e.ox, p.y+6, e.type==='boss'?78:42);
+    var es = (e.type==='boss' ? 1.18 : 1.32) * zoom;
+    var aliveNow = B.enemies.filter(function(x){ return !x.dead; });
+    if(B.pending==='target' && aliveNow[B.sel]===e){
+      ctx.strokeStyle = '#e63946'; ctx.lineWidth = 5;
+      ctx.setLineDash([12,9]); ctx.lineDashOffset = -G.t*36;
+      ctx.beginPath(); ctx.arc(p.x+e.ox, p.y+e.oy-58*zoom, (e.type==='boss'?104:66)*zoom, 0, 6.3); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    drawEnemyShape(e.type, p.x+e.ox, p.y+e.oy, es, -1,
+      { squash:e.squash, rot:e.rot, flash:e.flash>0, phase2:e.phase2, ph:e.slot*2 });
+  });
+  /* party */
+  B.actors.forEach(function(a,i){
+    var p = actorPos(i), down = G.party[i].hp <= 0;
+    var isActive = B.phase==='menu' && B.actorIdx===i && !down;
+    var bounce = isActive ? -Math.abs(Math.sin(G.t*6))*9 : 0;
+    shadow(p.x+a.ox, p.y+6, 38);
+    if(isActive){
+      ctx.strokeStyle = '#ffb703'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y+8, 52, 13, 0, 0, 6.3); ctx.stroke();
+    }
+    ctx.save();
+    if(down) ctx.globalAlpha = 0.55;
+    if(i===0){
+      drawPell(p.x+a.ox, p.y+a.oy+bounce, 1.42*zoom, 1, {
+        squash: down ? 0.85 : a.squash, rot: down ? 1.35 : a.rot,
+        flash:a.flash>0, showHammer:true, hammer:0
+      });
+    } else {
+      drawTuck(p.x+a.ox, p.y+a.oy+bounce-88*zoom+Math.sin(G.t*3.2)*5, 1.28*zoom, 1,
+        { flap:G.t*10, rot: down ? 2.6 : a.rot, flash:a.flash>0 });
+    }
+    ctx.restore();
+    if(a.defend && !down){
+      ctx.strokeStyle = 'rgba(67,97,238,.85)'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(p.x+a.ox, p.y+a.oy-72*zoom, 62*zoom, 0, 6.3); ctx.stroke();
+    }
+  });
+  /* hammer timing bar */
+  if(B.timingBar !== null && B.timingBar !== undefined){
+    var bx = 300, bw2 = 360, by2 = isPortraitStage() ? 462 : floorY + 158;
+    ctx.fillStyle = 'rgba(255,250,235,.96)';
+    ctx.beginPath(); ctx.roundRect(bx-12, by2-34, bw2+24, 62, 14); ctx.fill();
+    ink(); ctx.stroke();
+    ctx.fillStyle = '#e8dcc4'; ctx.fillRect(bx, by2-12, bw2, 20);
+    ctx.fillStyle = '#57b24a'; ctx.fillRect(bx+bw2*0.66, by2-12, bw2*0.21, 20);
+    ctx.fillStyle = '#ffb703'; ctx.fillRect(bx+bw2*0.55, by2-12, bw2*0.11, 20);
+    ink(); ctx.strokeRect(bx, by2-12, bw2, 20);
+    var nx = bx + bw2 * clamp(B.timingBar,0,1);
+    poly([[nx-9,by2-24],[nx+9,by2-24],[nx,by2-10]], '#e63946');
+    ctx.fillStyle = '#2b2118'; ctx.font = '700 16px Gaegu, cursive'; ctx.textAlign = 'center';
+    ctx.fillText('press A in the green!', 480, by2+24);
+  }
+  /* mash meter */
+  if(B.timing && B.timing.mash){
+    ctx.fillStyle = '#2b2118'; ctx.font = '700 38px Gaegu, cursive'; ctx.textAlign = 'center';
+    ctx.fillText('MASH A!  ×' + B.mash, 480, Math.max(96, floorY - 196));
+  }
+}
+function drawFx(){
+  G.particles.forEach(function(p){
+    var x = p.world ? p.x - G.cam : p.x;
+    ctx.save(); ctx.translate(x, p.y); ctx.rotate(p.rot);
+    ctx.globalAlpha = clamp(1 - p.t/p.life, 0, 1);
+    ctx.fillStyle = p.c;
+    ctx.fillRect(-p.s/2, -p.s/3, p.s, p.s*0.66);
+    ctx.restore(); ctx.globalAlpha = 1;
+  });
+  G.floaters.forEach(function(f){
+    var x = f.world ? f.x - G.cam : f.x;
+    var k = f.t / 1.05;
+    ctx.save();
+    ctx.globalAlpha = clamp(1.4-k, 0, 1);
+    ctx.font = '700 ' + (f.big ? 50 : 24) + 'px Gaegu, cursive';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 6; ctx.strokeStyle = '#2b2118';
+    var y = f.y - easeOut(clamp(k,0,1))*46;
+    var sc = f.big ? (0.6 + easeOut(clamp(k*2.4,0,1))*0.55) : 1;
+    ctx.translate(x,y); ctx.scale(sc,sc);
+    ctx.strokeText(f.txt, 0, 0);
+    ctx.fillStyle = f.color; ctx.fillText(f.txt, 0, 0);
+    ctx.restore(); ctx.globalAlpha = 1;
+  });
+  if(G.flash > 0){ ctx.fillStyle = 'rgba(255,255,255,'+G.flash+')'; ctx.fillRect(0,0,W,H); }
+}
+
+/* ============================================================
+   MAIN LOOP — fixed 24fps simulation
+   ============================================================ */
+function tick(){
+  G.t += STEP;
+  pollPad();
+  updateStickNav();
+  var presses = pressedQ; pressedQ = [];
+  if(G.toastT > 0){ G.toastT -= STEP; if(G.toastT <= 0) $('toast').classList.add('hidden'); }
+  if(G.shake > 0) G.shake = Math.max(0, G.shake - STEP*26);
+  if(G.flash > 0) G.flash = Math.max(0, G.flash - STEP*2.4);
+  /* fx always */
+  G.particles = G.particles.filter(function(p){
+    p.t += STEP; p.x += p.vx*STEP; p.y += p.vy*STEP;
+    p.vy += 520*STEP; p.vx *= 0.94; p.rot += p.vr*STEP;
+    return p.t < p.life;
+  });
+  G.floaters = G.floaters.filter(function(f){ f.t += STEP; return f.t < 1.05; });
+  if(B){
+    B.enemies.forEach(function(e){
+      if(e.flash>0) e.flash -= STEP;
+      if(e.squash>0) e.squash = Math.max(0, e.squash-STEP*4.5);
+      if(e.dead) e.deadT += STEP;
+    });
+    B.actors.forEach(function(a){
+      if(a.flash>0) a.flash -= STEP;
+      if(a.squash>0 && B.phase!=='anim') a.squash = Math.max(0, a.squash-STEP*4.5);
+    });
+  }
+  presses.forEach(function(btn){
+    if(G.mode==='title'){ if(btn==='A' || btn==='B') startGame(); }
+    else if(G.mode==='dialogue'){ if(btn==='A' || btn==='B') advanceDlg(); }
+    else if(G.mode==='explore'){ explorePress(btn); }
+    else if(G.mode==='battle' && B){ battlePress(btn); }
+    else if(G.mode==='end'){ if(btn==='A') $('againBtn').click(); }
+  });
+  if(G.mode==='dialogue' && G.dlg){
+    var L = G.dlg.lines[G.dlg.i];
+    if(G.dlg.chars < L[1].length){
+      G.dlg.chars = Math.min(L[1].length, G.dlg.chars + 2);
+      $('dlgText').textContent = L[1].slice(0, G.dlg.chars);
+    }
+  }
+  if(G.mode==='explore') tickExplore();
+  if(G.mode==='battle' && B) runQueue();
+  if(G.mode==='title'){
+    G.cam = -270 + Math.sin(G.t*0.14)*55;
+    G.hero.walk += STEP*2; G.partner.flap += STEP*8;
+    G.partner.x = G.hero.x - 74; G.partner.depth = 54;
+  }
+  /* draw */
+  ctx.save();
+  if(G.shake > 0) ctx.translate(rand(-G.shake,G.shake), rand(-G.shake,G.shake)*0.7);
+  if(G.mode==='battle' && B) drawBattle(); else drawOverworld();
+  drawFx();
+  ctx.restore();
+}
+newGame();
+var acc = 0, lastTs = 0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  if(!lastTs) lastTs = ts;
+  acc += Math.min(120, ts - lastTs);
+  lastTs = ts;
+  var stepMs = 1000/24, did = false;
+  while(acc >= stepMs){ tick(); acc -= stepMs; did = true; }
+  if(!did && acc < 0) acc = 0;
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

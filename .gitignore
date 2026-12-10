@@ -1,0 +1,5 @@
+.space-build/
+.space-build-cvm/
+.space-build-cloudflare/
+*.db
+.DS_Store
